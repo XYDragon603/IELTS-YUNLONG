@@ -1,3 +1,4 @@
+import {locale} from '../ui/i18n.js';
 import { escapeHTML as esc } from '../core.js';
 import { mountExamHeader } from '../ui/exam-header.js';
 import { adaptImportedListening, localResourceURL } from '../lib/imported-listening.js';
@@ -87,13 +88,13 @@ function render() {
   audio.addEventListener('error', () => { status.textContent = '音频加载失败，请检查本地 MP3。已保存的答案仍可继续填写。'; });
   updateStatus();
   if (viewOnly || state.submitted) content.querySelectorAll('.listening-sheet input, .listening-sheet select, .listening-sheet textarea, .listening-sheet [data-study=flag]').forEach(el => el.disabled = true);
-  if (viewOnly) { status.textContent = `历史记录 · ${new Date(state.submitted).toLocaleString('zh-CN')} · 只读`; }
+  if (viewOnly) { status.textContent = `历史记录 · ${new Date(state.submitted).toLocaleString(locale)} · 只读`; }
   if (state.submitted) renderResults();
 }
 function historyView() {
   if (mockRun) return '';
   const entries = history();
-  return entries.length ? `<details class="listening-history"><summary>练习历史 · ${entries.length} 次</summary>${entries.map(e => `<a class="history-row" href="/import-preview.html?book=${book}&test=${testNumber}&attempt=${encodeURIComponent(e.id)}"><span>${esc(new Date(e.submitted).toLocaleString('zh-CN'))}</span><span>查看记录 ↗</span></a>`).join('')}</details>` : '';
+  return entries.length ? `<details class="listening-history"><summary>练习历史 · ${entries.length} 次</summary>${entries.map(e => `<a class="history-row" href="/import-preview.html?book=${book}&test=${testNumber}&attempt=${encodeURIComponent(e.id)}"><span>${esc(new Date(e.submitted).toLocaleString(locale))}</span><span>查看记录 ↗</span></a>`).join('')}</details>` : '';
 }
 // Questions covered by an original-paper layout are answered inside that table or notes block.
 function questionsHTML(part) {

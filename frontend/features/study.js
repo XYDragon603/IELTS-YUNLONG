@@ -1,3 +1,4 @@
+import {locale} from '../ui/i18n.js';
 import {requireMockStage} from '../lib/mock-run.js';
 import {listeningSummary} from '../lib/listening-summary.js';
 import { mountCatalog } from '../ui/import-catalog.js';
@@ -74,7 +75,7 @@ export function createStudy({shell,notify,modal}) {
   function historyView(){
     const sessions=state.sessions.filter(s=>s.finished).sort((a,b)=>b.finished-a.finished);
     if(!sessions.length)return '';
-    return `<section class="cambridge-history"><div class="section-heading"><h2>Cambridge 练习记录 <span>${sessions.length} 次</span></h2></div>${sessions.map(s=>`<a class="activity-row" href="#explanation/${s.id}"><span class="activity-date">${new Date(s.finished).toLocaleDateString('zh-CN')}</span><div><strong>Cambridge ${s.book} · Test ${s.test} · Listening</strong><small>${getListeningTest(s.testId)?.verified?'已完成 · 可查看解析':'已提交 · 待自行核对'}</small></div>${icon('arrow')}</a>`).join('')}</section>`;
+    return `<section class="cambridge-history"><div class="section-heading"><h2>Cambridge 练习记录 <span>${sessions.length} 次</span></h2></div>${sessions.map(s=>`<a class="activity-row" href="#explanation/${s.id}"><span class="activity-date">${new Date(s.finished).toLocaleDateString(locale)}</span><div><strong>Cambridge ${s.book} · Test ${s.test} · Listening</strong><small>${getListeningTest(s.testId)?.verified?'已完成 · 可查看解析':'已提交 · 待自行核对'}</small></div>${icon('arrow')}</a>`).join('')}</section>`;
   }
   function render(next){
     route=next;current=null;retryItem=null;explanationSession=null;

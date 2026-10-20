@@ -1,3 +1,4 @@
+import {t} from '../ui/i18n.js';
 import {loadClips,deleteClip} from '../lib/listening-clips.js';
 import {getListeningTest} from '../lib/cambridge.js';
 import {audioPlayer,mountAudioPlayer} from '../ui/audio-player.js';
@@ -20,5 +21,5 @@ function render(){
     $('#clip-detail form').onsubmit=async event=>{event.preventDefault();const form=event.currentTarget,button=form.querySelector('button');button.disabled=true;try{await savePersonalWord({word:form.elements.word.value,meaning:form.elements.meaning.value,context:`${title(c)} · ${interval(c)} ${c.note}`,source:{title:title(c),url:`/listening-clips.html#${c.id}`}});$('#clip-word-message').textContent='已加入生词本（我的阅读生词）。';form.reset();}catch(error){$('#clip-word-message').textContent=error.message;}finally{button.disabled=false;}};
   }catch(error){notify(error.message);}
 }
-$('#clips-list').onclick=event=>{const button=event.target.closest('[data-delete]');if(!button||!confirm('删除这个精听片段？音频文件不会删除。'))return;try{deleteClip(button.dataset.delete);render();notify('片段已删除。');}catch(error){notify(error.message);}};
+$('#clips-list').onclick=event=>{const button=event.target.closest('[data-delete]');if(!button||!confirm(t('删除这个精听片段？音频文件不会删除。')))return;try{deleteClip(button.dataset.delete);render();notify('片段已删除。');}catch(error){notify(error.message);}};
 window.addEventListener('hashchange',render);window.addEventListener('pagehide',()=>player?.destroy());render();

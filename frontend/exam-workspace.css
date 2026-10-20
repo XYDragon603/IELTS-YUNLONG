@@ -62,7 +62,7 @@
 .exam-workspace .practice-intro>div:first-child{min-width:0}
 .exam-workspace .practice-intro>div:first-child>.eyebrow{display:block;margin-bottom:6px}
 .exam-workspace .practice-intro #save-status{display:block;margin-top:6px;font-size:12px}
-.exam-workspace .practice-intro .exam-data-note{display:inline-block;vertical-align:middle;margin:6px 0 0}
+.exam-workspace .practice-intro .exam-data-note{display:inline-block;max-width:100%;vertical-align:middle;margin:6px 0 0}
 .exam-data-note.unverified>summary{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:8px;background:var(--amber-soft);color:var(--amber-ink);font-size:13px;font-weight:500;list-style:none}
 .exam-data-note.unverified>summary::-webkit-details-marker{display:none}
 .exam-data-note.unverified>summary::before{content:"!";display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--amber);color:#fff;font-size:11px;font-weight:700}

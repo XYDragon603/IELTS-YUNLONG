@@ -1,3 +1,4 @@
+import {t} from '../ui/i18n.js';
 import {createMockRun,mockRuns,mockProgress,mockPaperOptions} from '../lib/mock-run.js';
 import {escapeHTML as esc} from '../core.js';
 import {icon} from '../ui/icons.js';
@@ -53,7 +54,7 @@ async function render(){
   bookSelect.onchange=()=>{const book=Number(bookSelect.value);const p=available.find(x=>x.book===book);if(p){paper.value=`${p.book}-${p.test}`;sync();}};
   root.querySelectorAll('[data-mock-test]').forEach(button=>button.onclick=()=>{paper.value=`${bookSelect.value}-${button.dataset.mockTest}`;sync();});
   paper.onchange=sync;
-  root.querySelector('#new-mock').onclick=()=>{try{const [book,test]=paper.value.split('-').map(Number);if(!available.some(p=>p.book===book&&p.test===test))throw Error('这套试卷尚未导入完整。');createMockRun(localStorage,{book,test});render();}catch(error){alert('创建失败：'+error.message);}};
+  root.querySelector('#new-mock').onclick=()=>{try{const [book,test]=paper.value.split('-').map(Number);if(!available.some(p=>p.book===book&&p.test===test))throw Error('这套试卷尚未导入完整。');createMockRun(localStorage,{book,test});render();}catch(error){alert(t('创建失败：')+error.message);}};
  }catch(error){root.innerHTML=`<h1>无法打开整套练习</h1><p>${esc(error.message)}</p><a class="btn" href="/#library">返回题库</a>`;}
 }
 render();

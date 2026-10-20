@@ -1,3 +1,4 @@
+import {locale} from '../ui/i18n.js';
 import {requireMockStage,practiceRunKey} from '../lib/mock-run.js';
 import {openSubmissionCheck} from '../lib/practice-submit.js';
 import { mountExamWorkspace } from '../lib/exam-workspace.js';
@@ -134,7 +135,7 @@ function review(){
 function historyView(){
   try{
     const entries=historyEntries(key);
-    return `<section class="practice-history"><h2>练习历史 <small>${entries.length}</small></h2>${entries.length?entries.map(e=>`<a class="history-row" href="/practice.html?book=${book}&test=${test}&skill=${skill}${mockRun?'&mockRun='+encodeURIComponent(mockRun.id):''}&attempt=${encodeURIComponent(e.id)}"><span>${esc(new Date(e.submitted).toLocaleString('zh-CN'))}</span><span>${e.paper?.verified?'已核验资料':'当时资料待核对'} · 查看记录 ↗</span></a>`).join(''):'<p>提交后的记录会保存在这里。</p>'}</section>`;
+    return `<section class="practice-history"><h2>练习历史 <small>${entries.length}</small></h2>${entries.length?entries.map(e=>`<a class="history-row" href="/practice.html?book=${book}&test=${test}&skill=${skill}${mockRun?'&mockRun='+encodeURIComponent(mockRun.id):''}&attempt=${encodeURIComponent(e.id)}"><span>${esc(new Date(e.submitted).toLocaleString(locale))}</span><span>${e.paper?.verified?'已核验资料':'当时资料待核对'} · 查看记录 ↗</span></a>`).join(''):'<p>提交后的记录会保存在这里。</p>'}</section>`;
   }catch(error){return `<p class="practice-warning">${esc(error.message)}</p>`;}
 }
 async function render(){
@@ -233,7 +234,7 @@ main.addEventListener('click',async e=>{
     const task=groups()[state.index],text=String(state.answers[task.id]||'');
     if(!text.trim()){message('这篇还没有内容，写一点再导出。');return;}
     const body=`Cambridge ${book} · Test ${test} · Writing Task ${task.number}
-${wordCount(text)} words · ${new Date().toLocaleString('zh-CN')}
+${wordCount(text)} words · ${new Date().toLocaleString(locale)}
 
 ${text}
 `;

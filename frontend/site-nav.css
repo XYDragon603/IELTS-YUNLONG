@@ -11,9 +11,9 @@ body:has(.studio-nav){padding-left:var(--nav-w)}
 .studio-nav nav a[aria-current]{background:var(--soft);color:var(--ink);font-weight:650}
 .studio-nav nav a[aria-current] .icon{color:var(--green)}
 .studio-nav-foot{margin-top:auto;display:grid;gap:4px;padding-top:14px;border-top:1px solid var(--line)}
-.theme-switch{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 16px;border:0;border-radius:12px;background:none;color:var(--muted);font-size:15px;cursor:pointer;text-align:left}
-.theme-switch:hover{background:var(--surface-3)}
-.theme-switch .icon{width:22px;height:22px;stroke-width:1.6}
+.theme-switch,.lang-switch{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 16px;border:0;border-radius:12px;background:none;color:var(--muted);font-size:15px;cursor:pointer;text-align:left}
+.theme-switch:hover,.lang-switch:hover{background:var(--surface-3)}
+.theme-switch .icon,.lang-switch .icon{width:22px;height:22px;stroke-width:1.6;fill:none;stroke:currentColor}
 .theme-switch span{flex:1}
 .theme-switch i{position:relative;width:40px;height:22px;border-radius:999px;background:var(--line-strong);transition:background .2s}
 .theme-switch i::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .2s}
@@ -33,9 +33,9 @@ body:has(.studio-nav){padding-left:var(--nav-w)}
   .studio-nav nav::-webkit-scrollbar{display:none}
   .studio-nav nav a{flex-shrink:0;min-height:40px;padding:0 12px;gap:8px;font-size:14px}
   .studio-nav nav a .icon{width:18px;height:18px}
-  .studio-nav-foot{grid-column:2;grid-row:1;margin:0;padding:0;border:0}
-  .theme-switch{min-height:40px;padding:0 4px 0 10px;gap:8px;font-size:13px}
-  .theme-switch .icon{display:none}
+  .studio-nav-foot{grid-column:2;grid-row:1;grid-auto-flow:column;margin:0;padding:0;border:0}
+  .theme-switch,.lang-switch{min-height:40px;padding:0 4px 0 10px;gap:8px;font-size:13px}
+  .theme-switch .icon,.lang-switch .icon{display:none}
   .nav-local{display:none}
   .studio-topbar{padding:16px 20px 0;font-size:13px}
 }
