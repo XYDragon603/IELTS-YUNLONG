@@ -62,7 +62,7 @@
 .exam-workspace .practice-intro>div:first-child{min-width:0}
 .exam-workspace .practice-intro>div:first-child>.eyebrow{display:block;margin-bottom:6px}
 .exam-workspace .practice-intro #save-status{display:block;margin-top:6px;font-size:12px}
-.exam-workspace .practice-intro .exam-data-note{display:inline-block;vertical-align:middle;margin:6px 0 0}
+.exam-workspace .practice-intro .exam-data-note{display:inline-block;max-width:100%;vertical-align:middle;margin:6px 0 0}
 .exam-data-note.unverified>summary{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:8px;background:var(--amber-soft);color:var(--amber-ink);font-size:13px;font-weight:500;list-style:none}
 .exam-data-note.unverified>summary::-webkit-details-marker{display:none}
 .exam-data-note.unverified>summary::before{content:"!";display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--amber);color:#fff;font-size:11px;font-weight:700}
@@ -307,6 +307,14 @@ dialog.exam-answer-card::backdrop{background:#1a1f2d33}
 /* Listening completion groups shown in the original paper's layout (table / notes / form / flow-chart). */
 .listening-layout-block{margin:8px 0 18px}
 .layout-range{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--muted)}
+.layout-diagram-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:white}
+.layout-diagram{position:relative;min-width:860px;background:white;color:#151515}
+.layout-diagram>img{display:block;width:100%;height:auto;margin:0}
+.layout-diagram-field{position:absolute;background:white;z-index:1}
+.layout-diagram-field .layout-blank{display:block;width:100%;height:100%;margin:0}
+.layout-diagram-field .layout-question-number{display:none}
+.layout-diagram .layout-diagram-field .layout-blank input{display:block;width:100%;height:100%;min-height:0;padding:0 3px;background:#fff;color:#151515;border:1px solid #52687d;border-radius:3px;font:14px/1.1 Arial,sans-serif}
+.layout-diagram-field .layout-blank input::placeholder{color:#344d68;opacity:1}
 .layout-title{margin:4px 0 10px;font:700 18px/1.4 var(--serif);text-align:center}
 .layout-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
 .layout-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.5}
@@ -323,7 +331,7 @@ dialog.exam-answer-card::backdrop{background:#1a1f2d33}
 .layout-flow{list-style:none;margin:0;padding:0;display:grid;gap:26px;justify-items:center}
 .layout-flow li{position:relative;width:min(560px,100%);padding:10px 14px;border:1px solid var(--line);border-radius:10px;text-align:center;line-height:1.8}
 .layout-flow li+li::before{content:"↓";position:absolute;top:-24px;left:50%;transform:translateX(-50%);color:var(--muted)}
-.layout-blank{display:inline-block;margin:0 4px;vertical-align:baseline}
+.layout-blank{position:relative;display:inline-block;margin:0 4px;vertical-align:baseline}
 .layout-blank input{width:9.5em;min-height:0;height:2em;padding:0 8px;font-size:14px;text-align:center;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 .layout-blank input::placeholder{color:var(--accent);font-weight:600;opacity:.85}
 .layout-blank input:focus{outline:2px solid var(--accent);outline-offset:1px}
@@ -331,10 +339,24 @@ dialog.exam-answer-card::backdrop{background:#1a1f2d33}
 .practice-reading .layout-title{font-size:20px}
 .practice-reading .layout-lines p{font-size:17px;line-height:1.8}
 .practice-reading .layout-instruction{font-size:15px;margin:7px 0}
+.exam-workspace .practice-q .reading-choice-options{grid-column:1/-1;display:grid;gap:8px;margin-top:12px;min-width:0}
+.exam-workspace .practice-q .reading-choice-options>label{display:flex;grid-template-columns:none;gap:10px;align-items:flex-start;margin:0;padding:9px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font:16px/1.5 var(--sans)}
+.exam-workspace .practice-q .reading-choice-options input[type=radio]{flex:0 0 auto;width:18px;height:18px;min-height:18px;margin:3px 0 0;padding:0;accent-color:var(--accent)}
+.reading-choice-options>label>span{flex:1;min-width:0}
+.practice-reading .practice-subtitle{margin:-4px 0 18px;font:italic 17px/1.5 var(--serif);overflow-wrap:anywhere}
+.practice-reading .practice-footnotes{margin-top:20px;padding-top:10px;border-top:1px solid var(--line);font:14px/1.7 var(--sans);overflow-wrap:anywhere}
+.practice-footnotes p{margin:6px 0}
+@media(max-width:850px){
+  body.exam-workspace .reading-mobile-tabs{flex:0 0 auto}
+  body.exam-workspace .reading-mobile-tabs>.btn{white-space:nowrap;min-width:56px;padding:8px 10px}
+}
+.exam-workspace .practice-q .reading-choice-options label strong{display:inline;width:auto;min-width:0;height:auto;margin:0 6px 0 0;padding:0;background:none;border-radius:0;font:600 16px/1.5 var(--sans)}
+.reading-choice-options>label:has(input:checked){border-color:var(--accent);background:var(--surface-2)}
 .practice-reading .layout-blank input{font-size:16px;min-height:36px}
 .practice-reading .layout-blank select{width:6em;min-height:36px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font-size:16px}
 .practice-reading .layout-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:7px 16px;margin:16px 0;padding:14px;border:1px solid var(--line);border-radius:10px;font:15px/1.5 var(--sans)}
 .practice-reading .layout-options strong{display:inline-block;min-width:22px;color:var(--accent-ink)}
+.practice-reading .native-option-bank{grid-template-columns:minmax(0,1fr)}
 @media(max-width:700px){.layout-table{min-width:640px}.layout-blank input{width:7.5em}}
 .layout-form-table th[scope=row]{width:38%;padding:8px 12px;font-weight:500;text-align:left;vertical-align:top;color:var(--muted);background:none;border-bottom:0;border-top:1px solid var(--line)}
 .layout-form-table td{padding:8px 12px}
@@ -355,3 +377,24 @@ dialog.exam-answer-card::backdrop{background:#1a1f2d33}
 .answer-options>label:has(input:checked) .option-letter,.answer-options>label:has(input:checked) *{color:inherit}
 .answer-options>label:has(input:checked) input{accent-color:var(--on-accent)}
 .btn:active{transform:translateY(1px)}
+.listening-question-group{margin:24px 0;border-top:1px solid var(--line);padding-top:18px;min-width:0;scroll-margin-top:130px}
+.listening-sheet .answer-options>label>span:last-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.study-question .question-index.is-group{width:auto;min-width:48px;flex-shrink:0;padding:0 6px;border-radius:8px;white-space:nowrap}
+.progress-grid button{padding:4px;white-space:nowrap}
+.listening-group-heading h3{font-size:18px;margin:0 0 10px}.listening-question-group h4{font-size:18px;line-height:1.5;margin:14px 0}
+.listening-option-bank,.listening-example{border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:18px 0;font:16px/1.6 var(--sans)}
+.listening-option-bank p{display:flex;align-items:baseline;gap:14px;margin:7px 0}.listening-option-bank p strong{flex:0 0 20px}.listening-option-bank span{min-width:0;overflow-wrap:anywhere}
+.listening-option-bank h4{margin:0 0 10px}.listening-example p{margin:5px 0}.listening-example .example-answer{font-weight:700}
+/* The listening sheet is about 800px wide on a desktop: show the whole picture, and let gaps grow with long answers. */
+.listening-sheet .layout-diagram{min-width:720px}
+.listening-sheet .layout-table .layout-blank input{width:auto;min-width:7.5em;max-width:16em;field-sizing:content}
+.listening-sheet .layout-table .layout-blank:not(.layout-compound){white-space:nowrap}
+.listening-sheet :is(.layout-lines,.layout-flow) .layout-blank input{width:auto;min-width:9.5em;max-width:18em;field-sizing:content}
+.question-figure{margin:12px 0;padding:10px;border-radius:10px;background:#fff}.question-figure img{display:block;width:100%;max-width:620px;height:auto;margin:auto}
+.listening-group-map{margin:18px 0;overflow-x:auto}.listening-group-map img{display:block;width:100%;height:auto}
+.listening-sheet{min-width:0}
+@media(max-width:700px){.listening-layout{grid-template-columns:minmax(0,1fr)}.listening-group-map img{min-width:640px}.listening-option-bank,.listening-example{padding:12px}.listening-question-group .study-question{min-width:0}}
+@media(max-width:700px){.exam-workspace .practice-intro h1{display:block;margin-right:0;overflow-wrap:anywhere}.exam-workspace .practice-intro .exam-data-note{display:block;width:fit-content}}
+.layout-blank.layout-compound{display:inline}
+.layout-answer-part{position:relative;display:inline-block}
+.layout-question-number{font-weight:700;font-size:.85em;margin-right:4px}

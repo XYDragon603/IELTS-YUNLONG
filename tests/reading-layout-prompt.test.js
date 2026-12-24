@@ -17,5 +17,5 @@ test('every Cambridge 13–20 inline blank has a usable review excerpt',()=>{
       checked++;
     }
   }
-  assert.equal(checked,491);
+  assert.equal(checked,497); // Includes the six restored C16 Test 4 Qanat diagram fields.
 });

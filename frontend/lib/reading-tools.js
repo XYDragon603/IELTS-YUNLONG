@@ -1,3 +1,4 @@
+import {t} from '../ui/i18n.js';
 import {savePersonalWord} from './personal-words.js';
 import { escapeHTML as esc } from '../core.js';
 
@@ -55,7 +56,7 @@ export function mountReadingTools({passage,index,state,save,message}){
     if(!selected){message('请先选中英文单词或短语。');return;}
     const word=selected.text.slice(selected.start,selected.end).trim();
     if(!/^[A-Za-z][A-Za-z '\-]*$/.test(word)||word.length>80||word.split(/\s+/).length>8){message('请选择一个单词或不超过 8 个词的短语。');return;}
-    const meaning=window.prompt('为 '+word+' 填写释义（可留空）','');if(meaning===null)return;
+    const meaning=window.prompt(t('为')+' '+word+' '+t('填写释义（可留空）'),'');if(meaning===null)return;
     try{await savePersonalWord({word,meaning,context:selected.text.slice(Math.max(0,selected.start-250),selected.end+350),source:{title:passage.title||'',url:location.pathname+location.search,pdfPage:passage.blocks[selected.block]?.source?.pdfPage||null}});message('已收藏到阅读生词本，可在记单词页复习。');}catch(e){message(e.message);}
   };
   collect.addEventListener('click',()=>collectWord(selection&&{...selection}),options);

@@ -1,5 +1,9 @@
 // Corrected figures may be displayed with a saved attempt from the same PDF.
 // Keep its question text, answers and scoring snapshot intact in storage.
+export function imageSizeAttributes(asset) {
+  return Number.isInteger(asset?.width)&&asset.width>0&&Number.isInteger(asset?.height)&&asset.height>0
+    ? ` width="${asset.width}" height="${asset.height}"` : '';
+}
 export function withCurrentPracticeImages(snapshot, current) {
   const original = snapshot?.sources?.paper, latest = current?.sources?.paper;
   if (!snapshot || !current || snapshot.book !== current.book || snapshot.test !== current.test ||

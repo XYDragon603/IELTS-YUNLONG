@@ -66,6 +66,8 @@ a{text-underline-offset:3px}
 .review-stat strong,.shelf-index,.studio-cover span,.word-book-cover strong,.collection-count,.goal-display strong{font-family:var(--serif);font-weight:600;font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.02em}
 
 /* Theme toggle (compact icon button, inserted into practice headers by ui/theme.js). */
+.lang-toggle{display:inline-grid;place-items:center;min-width:36px;height:36px;padding:0 10px;flex-shrink:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;transition:color .15s,border-color .15s}
+.lang-toggle:hover{color:var(--green);border-color:var(--line-accent)}
 .theme-toggle{display:inline-grid;place-items:center;width:36px;height:36px;flex-shrink:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--muted);cursor:pointer;transition:color .15s,border-color .15s}
 .theme-toggle:hover{color:var(--green);border-color:var(--line-accent)}
 .theme-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

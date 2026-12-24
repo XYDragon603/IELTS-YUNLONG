@@ -21,3 +21,9 @@ test('adapter rejects missing points and resource traversal', () => {
   assert.throws(()=>localResourceURL('IELTS/../secret'));
   assert.equal(localResourceURL('IELTS/a b.mp3'),'/IELTS/a%20b.mp3');
 });
+test('sentences made up from the answers are not shown as a transcript', () => {
+  assert.equal(adaptImportedListening(load('listening'),load('audioscript')).transcriptMissing,false);
+  const adapted=adaptImportedListening(load('listening'),{...load('audioscript'),textStatus:'written-from-answers'});
+  assert.equal(adapted.transcriptMissing,true);
+  assert.ok(adapted.parts.flatMap(p=>p.questions).every(q=>q.evidence.length===0));
+});

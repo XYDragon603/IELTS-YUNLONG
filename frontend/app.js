@@ -1,3 +1,4 @@
+import {locale} from './ui/i18n.js';
 import { localPracticeLinks } from './ui/import-catalog.js';
 import { icon } from './ui/icons.js';
 import { shell } from './ui/layout.js';
@@ -36,7 +37,7 @@ function modal(title, body, confirmText, action) {
 function section() { return SECTIONS.find(s => s.id === attempt?.sections[attempt.index]); }
 function questions(id) { return id === 'listening' ? listeningQuestions : id === 'reading' ? readingQuestions : []; }
 function answeredCount() { return questions(section()?.id).filter(q => String(attempt.answers[q.id] || '').trim()).length; }
-function date(value, full = false) { return new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', ...(full ? { hour: '2-digit', minute: '2-digit' } : {}) }).format(new Date(value)); }
+function date(value, full = false) { return new Intl.DateTimeFormat(locale, { month: 'long', day: 'numeric', ...(full ? { hour: '2-digit', minute: '2-digit' } : {}) }).format(new Date(value)); }
 function elapsed(a) { return Math.round((a.elapsed + (!a.paused && !a.finished ? Date.now() - a.lastResumed : 0)) / 60000); }
 
 function subjectCards() {

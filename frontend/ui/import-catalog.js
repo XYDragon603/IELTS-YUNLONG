@@ -1,5 +1,7 @@
+import {locale} from './i18n.js';
 import { escapeHTML as esc } from '../core.js';
 import { icon } from './icons.js';
+import { historySummary } from '../lib/history-storage.js';
 import { getTestResources } from '../lib/cambridge.js';
 const labels={listening:'听力',reading:'阅读',writing:'写作',speaking:'口语'};
 const statuses={ready:'已核对','needs-review':'待核对','missing-resource':'资料缺失','not-imported':'尚未导入'};
@@ -15,11 +17,11 @@ export function localPracticeEntries(){
   try{for(let i=0;i<localStorage.length;i++){
     const key=localStorage.key(i);
     const lh=key.match(/^ielts-c(\d+)-t([1-4])-import-preview-v1-history$/);
-    if(lh){const value=read(key);if(Array.isArray(value))for(const item of value)if(item?.id&&item.submitted)history.push({book:Number(lh[1]),test:Number(lh[2]),skill:'listening',title:`Cambridge ${lh[1]} · Test ${lh[2]} · 听力`,href:`/import-preview.html?book=${lh[1]}&test=${lh[2]}&attempt=${encodeURIComponent(item.id)}`,date:item.submitted});continue;}
+    if(lh){const value=historySummary(localStorage.getItem(key));if(Array.isArray(value))for(const item of value)if(item?.id&&item.submitted)history.push({book:Number(lh[1]),test:Number(lh[2]),skill:'listening',title:`Cambridge ${lh[1]} · Test ${lh[2]} · 听力`,href:`/import-preview.html?book=${lh[1]}&test=${lh[2]}&attempt=${encodeURIComponent(item.id)}`,date:item.submitted});continue;}
     const listening=key.match(/^ielts-c(\d+)-t([1-4])-import-preview-v1$/);
     if(listening){const s=read(key);if(s?.answers&&!s.submitted&&Object.keys(s.answers).length)drafts.push({book:Number(listening[1]),test:Number(listening[2]),skill:'listening',answered:Object.keys(s.answers).length,savedAt:Number(s.savedAt)||0,title:`Cambridge ${listening[1]} · Test ${listening[2]} · 听力预览`,href:`/import-preview.html?book=${listening[1]}&test=${listening[2]}`});continue;}
     const m=key.match(/^ielts-practice-v1-c(\d+)-t([1-4])-(reading|writing|speaking)(-history)?$/);if(!m)continue;
-    const value=read(key);const url=`/practice.html?book=${m[1]}&test=${m[2]}&skill=${m[3]}`;
+    const value=m[4]?historySummary(localStorage.getItem(key)):read(key);const url=`/practice.html?book=${m[1]}&test=${m[2]}&skill=${m[3]}`;
     const base={book:Number(m[1]),test:Number(m[2]),skill:m[3],title:`Cambridge ${m[1]} · Test ${m[2]} · ${labels[m[3]]}`};
     if(m[4]){if(Array.isArray(value))for(const item of value)if(item?.id&&item.submitted)history.push({...base,href:url+'&attempt='+encodeURIComponent(item.id),date:item.submitted});}
     else if(value?.version===1&&!value.submitted&&value.answers&&(Object.keys(value.answers).length||value.deadline))drafts.push({...base,answered:Object.values(value.answers).filter(v=>Array.isArray(v)?v.length:String(v||'').trim()).length,savedAt:Number(value.savedAt)||0,href:url});
@@ -32,7 +34,7 @@ export function localPracticeLinks({hideEmpty=false}={}){
   const {drafts,history}=localPracticeEntries();
   if(hideEmpty&&!drafts.length&&!history.length)return '';
   const skillIcon={listening:'headphones',reading:'book',writing:'pen',speaking:'mic'};
-  const links=(items,action)=>items.map(v=>`<a class="catalog-row practice-row" href="${esc(v.href)}"><span class="recent-icon">${icon(skillIcon[v.skill]||'book')}</span><span>${esc(v.title)}${v.date?`<small>${esc(new Date(v.date).toLocaleString('zh-CN'))}</small>`:v.answered?`<small>已作答 ${v.answered} 项</small>`:''}</span><strong>${action} ${icon('arrow')}</strong></a>`).join('');
+  const links=(items,action)=>items.map(v=>`<a class="catalog-row practice-row" href="${esc(v.href)}"><span class="recent-icon">${icon(skillIcon[v.skill]||'book')}</span><span>${esc(v.title)}${v.date?`<small>${esc(new Date(v.date).toLocaleString(locale))}</small>`:v.answered?`<small>已作答 ${v.answered} 项</small>`:''}</span><strong>${action} ${icon('arrow')}</strong></a>`).join('');
   return `<section class="import-catalog"><h2>继续四科练习</h2>${links(drafts,'继续练习')||'<p class="hint">暂无阅读、写作或口语草稿。</p>'}<a class="text-btn" href="#library">选择题库 ↗</a></section><section class="import-catalog"><h2>三科练习历史</h2>${links(history,'查看记录')||'<p class="hint">提交后的练习记录会显示在这里。</p>'}</section>`;
 }
 export async function mountCatalog(){
@@ -54,7 +56,7 @@ export async function mountCatalog(){
     const progress=e=>{
       const key=e.skill==='listening'?`ielts-c${e.book}-t${e.test}-import-preview-v1`:`ielts-practice-v1-c${e.book}-t${e.test}-${e.skill}`;
       const s=read(key);
-      const history=read(key+'-history');const count=Array.isArray(history)?history.length:0;
+      let history=[];try{history=historySummary(localStorage.getItem(key+'-history'));}catch{}const count=history.length;
       const answered=s?.answers?Object.values(s.answers).filter(v=>Array.isArray(v)?v.length:String(v||'').trim()).length:0;
       const historyHref=count?`${e.skill==='listening'?`/import-preview.html?book=${e.book}&test=${e.test}`:`/practice.html?book=${e.book}&test=${e.test}&skill=${e.skill}`}&attempt=${encodeURIComponent(history[0].id)}`:'';
       return {submitted:Boolean(s?.submitted),answered,count,historyHref};
