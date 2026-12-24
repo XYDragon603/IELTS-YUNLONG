@@ -31,6 +31,17 @@ class ImporterRulesTest(unittest.TestCase):
     def test_page_number_prefers_last_standalone_number(self):
         self.assertEqual(IMPORTER.page_number_from_text(["Questions 1-10", "Cambridge", "10"]), 10)
 
+    def test_reading_boundary_rejects_further_reading_and_answer_choices(self):
+        self.assertIsNone(IMPORTER.find_heading(['Test 1', 'Further Reading', 'Marine Mammals Ashore'], 'reading'))
+        self.assertIsNone(IMPORTER.find_heading(['Test 1'] + ['Question text'] * 6 + ['READING'], 'reading'))
+        self.assertIsNotNone(IMPORTER.find_heading(['Reading', 'READING PASSAGE 1'], 'reading'))
+
+    def test_running_headers_do_not_truncate_the_previous_skill(self):
+        self.assertIsNone(IMPORTER.find_heading(['Writing', 'Questions 33-40', 'Complete the summary below.'], 'writing'))
+        self.assertIsNone(IMPORTER.find_heading(['WRITING TASK 2', 'Speaking', 'Write at least 250 words.'], 'speaking'))
+        self.assertIsNotNone(IMPORTER.find_heading(['WRITING', 'WRITING TASK 1'], 'writing'))
+        self.assertIsNotNone(IMPORTER.find_heading(['SPEAKING', 'PART 1', 'The examiner asks the candidate'], 'speaking'))
+
     def test_build_missing_map_structure(self):
         missing_map = IMPORTER.build_missing_map(12, "0-byte file", "IELTS/test12.pdf")
         self.assertEqual(missing_map["book"], 12)

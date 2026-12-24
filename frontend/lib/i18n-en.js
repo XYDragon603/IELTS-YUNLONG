@@ -936,6 +936,7 @@ export default {
   '暂停': 'Pause',
   '暂停计时': 'Pause timer',
   '暂停音频': 'Pause audio',
+  '暂无听力原文。': 'No transcript is available.',
   '暂无笔记': 'No notes',
   '暂无导入前备份。': 'No pre-import backup.',
   '暂无阅读、写作或口语草稿。': 'No Reading, Writing or Speaking drafts.',

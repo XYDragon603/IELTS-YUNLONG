@@ -91,6 +91,10 @@ def main() -> None:
         data = json.loads(path.read_text(encoding="utf-8"))
         for location, text in fields(skill, data):
             hits = check(text)
+            # Dotted blanks followed by the next printed word are normal in
+            # IELTS completion questions, but suspicious in prose passages.
+            if skill == "reading" and (location.startswith("group ") or location.startswith("Q")):
+                hits = [hit for hit in hits if not (hit["rule"] == "dot-leader-garble" and hit["match"].startswith((".", "…")))]
             if not hits:
                 continue
             kind = location.split(" ")[0] if not location.startswith("Q") else "question prompt"

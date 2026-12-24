@@ -37,13 +37,37 @@ export async function buildCatalog(root){
           for(let i=0;i<sections.length;i++){
             const p=sections[i];
             const blocks=Array.isArray(p?.blocks)?p.blocks:[];
+            const sourceImage=p.sourceDisplay==='image';
+            if(sourceImage){
+              const assets=Array.isArray(p.assets)?p.assets:[];
+              const sourcePages=new Set(data.sources?.questionPdfPages||[]);
+              const imagePages=new Set(assets.map(a=>a.sourcePdfPage));
+              if(!assets.length||assets.some(a=>!Number.isInteger(a.sourcePdfPage)||!sourcePages.has(a.sourcePdfPage)||a.width<300||a.height<300)||blocks.some(b=>!imagePages.has(b.source?.pdfPage)))
+                throw new Error(`阅读第 ${i+1} 篇原卷图片缺失或来源不完整`);
+            }
             const text=blocks.map(b=>b.text||'').join(' ').trim();
             const words=text?text.split(/\s+/).filter(Boolean).length:0;
             if(blocks.length===0||words<100)throw new Error(`阅读第 ${i+1} 篇正文缺失或不完整`);
+            const corruptionHits=text.match(/[\u0000-\u0008\u000B\u000C\u000E-\u001F「」】【。俨仰附刀叩汀]|[A-Za-z][0-9][A-Za-z]/g)||[];
+            if(!sourceImage&&corruptionHits.length>=3)throw new Error(`阅读第 ${i+1} 篇正文仍含明显 OCR 乱码，等待精校`);
           }
+          const answerKey=data.answerKey&&typeof data.answerKey==='object'?data.answerKey:{};
+          const unanswered=Array.from({length:40},(_,i)=>answerKey[String(i+1)]).filter(answer=>!Array.isArray(answer?.accepted)||answer.accepted.length===0);
+          if(unanswered.length)throw new Error(`阅读答案仍有 ${unanswered.length} 题未可靠识别，等待精校`);
+          if((data.needsReview||[]).some(item=>item?.type==='reading-segmentation-fallback'))
+            throw new Error('阅读题组仍使用整页回退内容，等待精确拆分');
+          const publicationBlock=(data.needsReview||[]).find(item=>item?.type==='publication-blocking');
+          if(publicationBlock)throw new Error(publicationBlock.message||'阅读正文仍有阻断发布的问题，等待精校');
         }
         if(skill==='writing'&&(!sections.some(p=>p.number===1)||!sections.some(p=>p.number===2)))incomplete('写作任务尚不完整');
         if(skill==='speaking'&&[1,2,3].some(n=>!sections.some(p=>p.part===n)))incomplete('口语 Part 尚不完整');
+        if(skill==='speaking'&&book>=4&&book<=11){
+          const part1=sections.find(p=>p.part===1);
+          const part2=sections.find(p=>p.part===2);
+          const part1Questions=(part1?.topics||[]).flatMap(topic=>topic.questions||[]);
+          if(part1Questions.length<4)throw new Error('口语 Part 1 题目不完整，等待精校');
+          if(!String(part2?.cueCard?.text||'').trim())throw new Error('口语 Part 2 卡片文字缺失，等待精校');
+        }
         if(skill==='listening'){
           const numbers=new Set(sections.flatMap(p=>(p.questions||[]).flatMap(q=>q.numbers||[q.number])));
           if(numbers.size!==40||Array.from({length:40},(_,i)=>i+1).some(n=>!numbers.has(n)))throw new Error('听力计分点尚不完整');
@@ -63,6 +87,10 @@ export async function buildCatalog(root){
               }
             }
           }
+          if(book>=4&&book<=11&&qs.some(q=>/^Question\s+\d+$/i.test(String(q.prompt||'').trim())))
+            throw new Error('听力题面仍为占位内容，等待精确拆分');
+          if(book>=4&&book<=11&&qs.some(q=>!Array.isArray(q.accepted)||q.accepted.length===0||q.accepted.some(value=>String(value).trim()==='?')))
+            throw new Error('听力答案尚未完整可靠识别，等待精校');
         }
         entry.reviewCount=reviews;
         entry.status=missing||data.status==='missing-resource'?'missing-resource':data.verified===true&&reviews===0&&data.status!=='needs-review'?'ready':'needs-review';

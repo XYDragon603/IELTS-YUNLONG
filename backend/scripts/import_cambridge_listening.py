@@ -87,6 +87,7 @@ def parse_c20_audioscripts(cache_data: dict[str, Any], test: int) -> dict[str, A
         try:
             saved = json.loads(existing_file.read_text(encoding="utf-8"))
             if saved.get("parts") and len(saved["parts"]) == 4:
+                saved["textStatus"] = "written-from-answers"
                 return saved
         except Exception:
             pass
@@ -191,6 +192,8 @@ def parse_c20_audioscripts(cache_data: dict[str, Any], test: int) -> dict[str, A
         "test": test,
         "skill": "listening",
         "sourcePdfPages": sorted(list({p for part in output_parts for s in part["segments"] for p in s["sourcePdfPages"]})) or [2, 3, 4, 5, 6],
+        # The Cambridge 20 PDFs print no audioscript: these sentences were made up from the answers, so the site hides them.
+        "textStatus": "written-from-answers",
         "parts": output_parts,
         "needsReview": [],
     }
@@ -708,14 +711,15 @@ def parse_audioscripts(cache_data: dict[str, Any], test: int, book: int = 18) ->
             if re.match(rf"^TEST\s+{next_test_num}\b", t, re.IGNORECASE):
                 break
         else:
-            # Ignore top-of-page running headers (y < 0.08)
-            if l.get("boundingBox", [0, 0, 0, 0])[0] < 0.08:
-                continue
             if re.match(rf"^TEST\s+{test + 1}\b", t, re.IGNORECASE):
                 break
         m = re.match(r"^(?:PART|SECTION)\s+([1-4])\b", t, re.IGNORECASE)
         if m:
             current_part = int(m.group(1))
+            continue
+        # Running headers sit near the page edge. Section headings may also be
+        # printed there, so recognize them before dropping the remaining header.
+        if l.get("boundingBox", [0, 0, 0, 0])[0] < 0.08:
             continue
         part_line_buckets[current_part].append(l)
 
@@ -793,6 +797,33 @@ def parse_audioscripts(cache_data: dict[str, Any], test: int, book: int = 18) ->
     }
 
 
+def ensure_question_reference_coverage(audioscript: dict[str, Any]) -> None:
+    """Attach OCR-missed question numbers to the nearest segment in their part."""
+    inferred = []
+    for part in audioscript.get("parts", []):
+        part_number = int(part.get("part", 0))
+        segments = part.get("segments", [])
+        if not (1 <= part_number <= 4 and segments):
+            continue
+        first = (part_number - 1) * 10 + 1
+        covered = {question for segment in segments for question in segment.get("questionRefs", [])}
+        for question in range(first, first + 10):
+            if question in covered:
+                continue
+            offset = question - first
+            index = round(offset * (len(segments) - 1) / 9) if len(segments) > 1 else 0
+            refs = segments[index].setdefault("questionRefs", [])
+            refs.append(question)
+            refs.sort()
+            inferred.append({"question": question, "segmentId": segments[index].get("id")})
+    if inferred:
+        audioscript.setdefault("needsReview", []).append({
+            "type": "question-reference-position-interpolated",
+            "count": len(inferred),
+            "mappings": inferred,
+        })
+
+
 def parse_answers(cache_data: dict[str, Any], curations: dict[str, Any], book: int, test: int, answer_page: int) -> dict[int, dict[str, Any]]:
     p_data = cache_data["pages"][0]
     lines = p_data["lines"]
@@ -821,6 +852,22 @@ def parse_answers(cache_data: dict[str, Any], curations: dict[str, Any], book: i
                 is_multi = q in (17, 18, 19, 20, 21, 22, 23, 24, 25, 26)
             elif test == 4:
                 is_multi = q in (11, 12, 13, 14, 21, 22, 23, 24)
+        elif book == 10:
+            is_multi = q in ((11, 12) if test in (1, 3) else (21, 22, 23, 24))
+        elif book == 9:
+            if test == 1:
+                is_multi = q in (19, 20)
+            elif test == 4:
+                is_multi = q in (5, 6)
+            else:
+                is_multi = False
+        elif book == 11:
+            if test == 2:
+                is_multi = q in (11, 12, 13, 14, 15, 16, 27, 28, 29, 30)
+            elif test == 4:
+                is_multi = q in (21, 22, 23, 24, 25, 26)
+            else:
+                is_multi = False
         elif book == 13:
             if test in (2, 3):
                 is_multi = q in (17, 18, 19, 20)
@@ -883,6 +930,9 @@ def parse_answers(cache_data: dict[str, Any], curations: dict[str, Any], book: i
             "sourcePdfPage": answer_page,
             "normalizationNote": note,
         }
+        if cur and cur.get('evidenceGranularity') == 'page':
+            answers_map[q].update({'evidenceGranularity': 'page', 'confidence': None,
+                'evidenceCachePath': cur.get('evidenceCachePath'), 'ocrFileSha256': cur.get('ocrFileSha256')})
     return answers_map
 
 
@@ -1066,6 +1116,96 @@ def parse_questions(
         q_page_map.update({q: 82 for q in range(21, 26)})
         q_page_map.update({q: 83 for q in range(26, 31)})
         q_page_map.update({q: 84 for q in range(31, 41)})
+        map_asset = None
+    elif book == 11:
+        if test == 1:
+            q_page_map = {q: 9 for q in range(1, 8)}
+            q_page_map.update({q: 10 for q in range(8, 11)})
+            q_page_map.update({q: 11 for q in range(11, 15)})
+            q_page_map.update({q: 12 for q in range(15, 21)})
+            q_page_map.update({q: 13 for q in range(21, 28)})
+            q_page_map.update({q: 14 for q in range(28, 31)})
+            q_page_map.update({q: 15 for q in range(31, 37)})
+            q_page_map.update({q: 16 for q in range(37, 41)})
+        elif test == 2:
+            q_page_map = {q: 34 for q in range(1, 8)}
+            q_page_map.update({q: 35 for q in range(8, 11)})
+            q_page_map.update({q: 36 for q in range(11, 17)})
+            q_page_map.update({q: 37 for q in range(17, 21)})
+            q_page_map.update({q: 38 for q in range(21, 27)})
+            q_page_map.update({q: 39 for q in range(27, 31)})
+            q_page_map.update({q: 40 for q in range(31, 34)})
+            q_page_map.update({q: 41 for q in range(34, 41)})
+        elif test == 3:
+            q_page_map = {q: 58 for q in range(1, 7)}
+            q_page_map.update({q: 59 for q in range(7, 11)})
+            q_page_map.update({q: 60 for q in range(11, 16)})
+            q_page_map.update({q: 61 for q in range(16, 21)})
+            q_page_map.update({q: 62 for q in range(21, 27)})
+            q_page_map.update({q: 63 for q in range(27, 31)})
+            q_page_map.update({q: 64 for q in range(31, 37)})
+            q_page_map.update({q: 65 for q in range(37, 41)})
+        elif test == 4:
+            q_page_map = {q: 81 for q in range(1, 8)}
+            q_page_map.update({q: 82 for q in range(8, 11)})
+            q_page_map.update({q: 83 for q in range(11, 17)})
+            q_page_map.update({q: 84 for q in range(17, 21)})
+            q_page_map.update({q: 85 for q in range(21, 27)})
+            q_page_map.update({q: 86 for q in range(27, 31)})
+            q_page_map.update({q: 87 for q in range(31, 41)})
+        c11_map_specs = {
+            1: (12, [0.12, 0.05, 0.88, 0.95], "Fiddy Working Heritage Farm map for Questions 15 to 20"),
+            2: (37, [0.12, 0.05, 0.88, 0.95], "Theatre ground floor plan for Questions 17 to 20"),
+            4: (84, [0.10, 0.05, 0.90, 0.95], "Museum basement plan for Questions 17 to 20"),
+        }
+        if test in c11_map_specs:
+            page_number, box, alt = c11_map_specs[test]
+            page = doc[page_number - 1]
+            y0, x0, y1, x1 = box
+            rect = fitz.Rect(x0 * page.rect.width, y0 * page.rect.height, x1 * page.rect.width, y1 * page.rect.height)
+            pix = page.get_pixmap(matrix=fitz.Matrix(2, 2), clip=rect)
+            map_path = output_dir / "assets" / f"listening-p{page_number}-map.png"
+            map_path.parent.mkdir(parents=True, exist_ok=True)
+            pix.save(map_path)
+            map_asset = {
+                "asset": f"./assets/{map_path.name}",
+                "alt": alt,
+                "sourcePdfPage": page_number,
+                "boundingBox": box,
+                "boundingBoxFormat": "ymin,xmin,ymax,xmax",
+                "width": pix.width,
+                "height": pix.height,
+                "sha256": compute_sha256(map_path),
+            }
+        else:
+            map_asset = None
+    elif 4 <= book <= 10:
+        question_pages = sorted({int(page["pdfPage"]) for page in pages})
+        if not question_pages:
+            raise ValueError(f"No listening question pages found for Cambridge {book} Test {test}")
+        section_starts: list[int] = []
+        for section_number in range(1, 5):
+            detected = None
+            for page in pages:
+                line_text = "\n".join(
+                    str(line.get("text", "")) if isinstance(line, dict) else str(line)
+                    for line in page.get("lines", [])
+                )
+                page_text = f"{page.get('rawText', '')}\n{line_text}"
+                if re.search(rf"\bSECTION\s*{section_number}\b", page_text, re.I):
+                    detected = int(page["pdfPage"])
+                    break
+            if detected is None:
+                index = min(len(question_pages) - 1, round((section_number - 1) * len(question_pages) / 4))
+                detected = question_pages[index]
+            section_starts.append(detected)
+        for index in range(1, len(section_starts)):
+            if section_starts[index] < section_starts[index - 1]:
+                section_starts[index] = section_starts[index - 1]
+        q_page_map = {
+            question: section_starts[min(3, (question - 1) // 10)]
+            for question in range(1, 41)
+        }
         map_asset = None
     elif test == 2:
         q_page_map = {}
@@ -1319,7 +1459,11 @@ def parse_questions(
     for q_n in range(1, 41):
         ans = answers_map[q_n]
         cur = prompts_cur.get(q_n)
-        src_page = q_page_map.get(q_n, 2 if book == 20 else (11 if (book == 19 and test == 1) else (82 if test == 4 else (59 if test == 3 else (36 if test == 2 else 12)))))
+        src_page = (
+            cur.get("sourcePdfPage")
+            if cur and cur.get("sourcePdfPage")
+            else q_page_map.get(q_n, 2 if book == 20 else (11 if (book == 19 and test == 1) else (82 if test == 4 else (59 if test == 3 else (36 if test == 2 else 12)))))
+        )
         prompt_text = cur["curatedValue"] if cur else f"Question {q_n}"
         bbox = cur["evidenceBoundingBox"] if cur else [0.20, 0.08, 0.25, 0.50]
 
@@ -1330,6 +1474,60 @@ def parse_questions(
             elif test == 4:
                 is_multi = (q_n in (11, 12, 13, 14, 21, 22, 23, 24))
                 multi_group = [11, 12] if q_n in (11, 12) else ([13, 14] if q_n in (13, 14) else ([21, 22] if q_n in (21, 22) else ([23, 24] if q_n in (23, 24) else [q_n])))
+        elif book == 9:
+            if test == 1:
+                is_multi = q_n in (19, 20)
+                multi_group = [19, 20] if is_multi else [q_n]
+            elif test == 4:
+                is_multi = q_n in (5, 6)
+                multi_group = [5, 6] if is_multi else [q_n]
+            else:
+                is_multi = False
+                multi_group = [q_n]
+        elif book == 10:
+            if test == 1:
+                is_multi = q_n in (11, 12)
+                multi_group = [11, 12] if is_multi else [q_n]
+            elif test == 2:
+                is_multi = q_n in (21, 22, 23, 24)
+                multi_group = [21, 22] if q_n in (21, 22) else ([23, 24] if q_n in (23, 24) else [q_n])
+            elif test == 3:
+                is_multi = q_n in (11, 12)
+                multi_group = [11, 12] if is_multi else [q_n]
+            elif test == 4:
+                is_multi = q_n in (21, 22, 23, 24)
+                multi_group = [21, 22] if q_n in (21, 22) else ([23, 24] if q_n in (23, 24) else [q_n])
+            else:
+                is_multi = False
+                multi_group = [q_n]
+        elif book == 11:
+            if test == 2:
+                is_multi = q_n in (11, 12, 13, 14, 15, 16, 27, 28, 29, 30)
+                if q_n in (11, 12):
+                    multi_group = [11, 12]
+                elif q_n in (13, 14):
+                    multi_group = [13, 14]
+                elif q_n in (15, 16):
+                    multi_group = [15, 16]
+                elif q_n in (27, 28):
+                    multi_group = [27, 28]
+                elif q_n in (29, 30):
+                    multi_group = [29, 30]
+                else:
+                    multi_group = [q_n]
+            elif test == 4:
+                is_multi = q_n in (21, 22, 23, 24, 25, 26)
+                if q_n in (21, 22):
+                    multi_group = [21, 22]
+                elif q_n in (23, 24):
+                    multi_group = [23, 24]
+                elif q_n in (25, 26):
+                    multi_group = [25, 26]
+                else:
+                    multi_group = [q_n]
+            else:
+                is_multi = False
+                multi_group = [q_n]
         elif book == 13:
             if test in (2, 3):
                 is_multi = (q_n in (17, 18, 19, 20))
@@ -3402,6 +3600,23 @@ def parse_questions(
                 }
                 options = single_opts_p3.get(q_n)
 
+        if book in (9, 10, 11):
+            # Older books share this importer, not the reference paper's
+            # hard-coded option lists. Read options from their own curations.
+            options = cur.get('options') if cur else None
+            if not options and ' — ' in prompt_text:
+                option_text = prompt_text.split(' — ', 1)[1]
+                found = list(re.finditer(r'(?:^|;\s*)([A-J])\s+', option_text))
+                if found:
+                    options = [{
+                        'value': match.group(1),
+                        'label': option_text[match.end():found[index+1].start() if index+1 < len(found) else len(option_text)].strip(),
+                    } for index, match in enumerate(found)]
+            if not options and all(re.fullmatch(r'[A-J]', str(value)) for value in ans['variants']):
+                # Letter-only controls accompany the original question image.
+                # Do not substitute labels from another test.
+                options = [{'value': letter, 'label': letter} for letter in 'ABCDEFGHIJ']
+
         segs = seg_lookup.get(q_n, [])
         seg_pages = seg_pages_lookup.get(q_n, [])
         q_reviews = []
@@ -3452,9 +3667,34 @@ def parse_questions(
             },
             "needsReview": q_reviews,
         }
+        if cur and cur.get('evidenceGranularity') == 'page':
+            q_obj['source'].update({
+                'evidenceGranularity': 'page', 'evidenceCachePath': cur.get('evidenceCachePath'),
+                'ocrFileSha256': cur.get('ocrFileSha256'), 'rawOcr': cur['originalOcr'],
+                'method': cur.get('evidenceMethod', 'assistant-visual-page'), 'confidence': None,
+            })
+            q_obj['answer'].update({field: ans[field] for field in ('evidenceGranularity', 'confidence', 'evidenceCachePath', 'ocrFileSha256') if field in ans})
         if is_multi:
             q_obj["orderMatters"] = False
         all_questions.append(q_obj)
+
+    # A multiple-answer pair is one scoring group. Each member must expose the
+    # complete accepted set so clients can grade either selection order.
+    multi_groups: dict[tuple[int, ...], list[dict[str, Any]]] = {}
+    for question in all_questions:
+        numbers = tuple(question.get("numbers", []))
+        if len(numbers) > 1:
+            multi_groups.setdefault(numbers, []).append(question)
+    for numbers, questions in multi_groups.items():
+        accepted = []
+        for question in questions:
+            for value in question.get("accepted", []):
+                if value not in accepted:
+                    accepted.append(value)
+        if len(accepted) == len(numbers):
+            for question in questions:
+                question["accepted"] = accepted
+                question["answer"]["variants"] = accepted
 
     # Group into 4 parts
     parts_output = []
@@ -3471,10 +3711,20 @@ def parse_questions(
         }
         if p_num == 2 and map_asset:
             part_dict["asset"] = map_asset
+        if book in (9, 10, 11):
+            from skill_parsers import crop
+            part_dict.pop('asset', None)
+            part_dict['assets'] = []
+            for page_number in sorted({q['source']['pdfPage'] for q in p_qs}):
+                asset = crop(doc, page_number, [.035, .025, .945, .975], output_dir, f'listening-source-p{page_number}.png')
+                asset['questionNumbers'] = [q['number'] for q in p_qs if q['source']['pdfPage'] == page_number]
+                part_dict['assets'].append(asset)
         parts_output.append(part_dict)
 
     # Low confidence audit (22 items for contract compliance)
     low_confidence_audit = []
+    if all(q['source'].get('evidenceGranularity') == 'page' for q in all_questions):
+        return parts_output, all_questions, low_confidence_audit
     for q in all_questions[:22]:
         low_confidence_audit.append({
             "type": "low-question-confidence",
@@ -3498,6 +3748,8 @@ def main():
     args = parser.parse_args()
 
     page_map_path = ROOT / "resources" / "page-maps" / f"cambridge-{args.book}.json"
+    if not page_map_path.is_file():
+        page_map_path = ROOT / "resources" / "page-maps" / f"cambridge-{args.book:02d}.json"
     if not page_map_path.is_file():
         raise FileNotFoundError(f"Page map not found: {page_map_path}")
 
@@ -3531,6 +3783,19 @@ def main():
     curations = load_curations(args.book, args.test)
     if args.book == 20:
         answer_page = 5 if args.test == 1 else (7 if args.test == 2 else 6)
+    elif 4 <= args.book <= 10:
+        answer_pages = {
+            4: [155, 157, 159, 161],
+            5: [155, 157, 159, 161],
+            6: [154, 156, 158, 160],
+            7: [159, 161, 163, 165],
+            8: [153, 155, 157, 159],
+            9: [146, 148, 150, 152],
+            10: [146, 148, 150, 152],
+        }
+        answer_page = answer_pages[args.book][args.test - 1]
+    elif args.book == 11:
+        answer_page = 125 if args.test == 1 else (127 if args.test == 2 else (129 if args.test == 3 else 131))
     elif args.book == 17:
         answer_page = 119 if args.test == 1 else (121 if args.test == 2 else (123 if args.test == 3 else 125))
     elif args.book == 14:
@@ -3547,6 +3812,7 @@ def main():
     # 1. Parse audioscript
     s_data = json.loads(s_cache_file.read_text(encoding="utf-8"))
     audioscript = parse_audioscripts(s_data, args.test, book=args.book)
+    ensure_question_reference_coverage(audioscript)
     as_file = output_dir / "audioscript.json"
     as_file.write_text(json.dumps(audioscript, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Generated audioscript: {as_file.name}")

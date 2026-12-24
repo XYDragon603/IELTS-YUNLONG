@@ -98,8 +98,11 @@ def heading_score(line: str, target: str) -> float:
 def find_heading(lines: list[str], kind: str) -> tuple[str, float] | None:
     best: tuple[str, float] | None = None
     targets = HEADING_TARGETS.get(kind, ())
+    has_speaking_start = any(re.search(r'\bPART\s*[1I]\b|\bexaminer\s+asks\b', value, re.I) for value in lines[:15])
+    has_writing_start = any(re.search(r'WRITINGTASK[1I](?:$|[^0-9])', re.sub(r'\s+', '', value), re.I) for value in lines[:15])
+    has_reading_start = any(re.search(r'READINGPASSAGE[1I](?:$|[^0-9])', re.sub(r'\s+', '', value), re.I) for value in lines[:15])
 
-    for raw in lines[:15]:
+    for line_index, raw in enumerate(lines[:15]):
         raw_upper = raw.upper()
         clean_alnum = re.sub(r"[^A-Z0-9]+", "", raw_upper)
         line = compact(raw)
@@ -116,19 +119,21 @@ def find_heading(lines: list[str], kind: str) -> tuple[str, float] | None:
                 return (raw.strip(), 0.95)
 
         elif kind == "reading":
-            if clean_alnum in ["READING", "ACADEMICREADING"] and len(clean_alnum) <= 18:
+            if "FURTHERREADING" in clean_alnum:
+                continue
+            if has_reading_start and line_index < 5 and clean_alnum in ["READING", "ACADEMICREADING"] and len(clean_alnum) <= 18:
                 return (raw.strip(), 1.0)
             if any(k in clean_alnum for k in ["READINGPASSAGE1", "ACADEMICREADING"]) and len(clean_alnum) <= 30:
                 return (raw.strip(), 1.0)
 
         elif kind == "writing":
-            if clean_alnum in ["WRITING", "ACADEMICWRITING"] and len(clean_alnum) <= 18:
+            if has_writing_start and clean_alnum in ["WRITING", "ACADEMICWRITING"] and len(clean_alnum) <= 18:
                 return (raw.strip(), 1.0)
             if any(k in clean_alnum for k in ["WRITINGTASK1", "ACADEMICWRITING"]) and len(clean_alnum) <= 30:
                 return (raw.strip(), 1.0)
 
         elif kind == "speaking":
-            if clean_alnum in ["SPEAKING", "PART1SPEAKING", "SPEAKINGPART1"] and len(clean_alnum) <= 22:
+            if has_speaking_start and clean_alnum in ["SPEAKING", "PART1SPEAKING", "SPEAKINGPART1"] and len(clean_alnum) <= 22:
                 return (raw.strip(), 1.0)
             if any(phr in clean_alnum for phr in ["CANDIDATEABOUT", "EXAMINERASKS", "EXAMINEASKS"]):
                 return (raw.strip() if "SPEAKING" in clean_alnum else "SPEAKING", 1.0)
@@ -148,6 +153,12 @@ def find_heading(lines: list[str], kind: str) -> tuple[str, float] | None:
                 return (raw.strip(), 1.0)
 
         for target in targets:
+            if kind == "reading" and compact(target) in {"READING", "ACADEMIC READING"}:
+                continue
+            if kind == "writing" and compact(target) in {"WRITING", "ACADEMIC WRITING"} and not has_writing_start:
+                continue
+            if kind == "speaking" and compact(target) == "SPEAKING" and not has_speaking_start:
+                continue
             score = heading_score(line, target)
             if score >= 0.78 and (best is None or score > best[1]):
                 best = (line, round(score, 3))
@@ -339,8 +350,6 @@ def discover_boundaries(reader: PageReader) -> tuple[list[dict], list[dict]]:
             if expected_skill_index < len(SKILLS):
                 expected_skill = SKILLS[expected_skill_index]
                 s_hit = find_heading(lines, expected_skill)
-                if not s_hit and expected_skill == "reading" and current_test == 4 and probe.pdf_page == 80:
-                    s_hit = ("READING", 1.0)
                 if s_hit:
                     current_skill_index = expected_skill_index
                     events.append(event(probe, current_test, expected_skill, s_hit))
@@ -374,6 +383,8 @@ def build_map(book: int, pdf_path: Path, reader: PageReader, events: list[dict],
         item["printedPage"] = reader.inferred_printed_page(item["pdfPage"])
         next_page = ordered[position + 1]["pdfPage"] if position + 1 < len(ordered) else final_boundary
         end_pdf = max(item["pdfPage"], next_page - 1)
+        if 4 <= book <= 19 and item["skill"] == "speaking":
+            end_pdf = item["pdfPage"]
         end_printed = reader.inferred_printed_page(end_pdf)
         tests[str(item["test"])][item["skill"]] = {
             "startPage": item["printedPage"], "endPage": end_printed,

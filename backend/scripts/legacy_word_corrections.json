@@ -1,0 +1,478 @@
+{
+ "note": "Words checked by eye against the rendered source pages. Keys are book-pdfPage. Applied by repair_legacy_passage_ocr.py.",
+ "pages": {
+  "4-20": {
+   "(6o%)": "(60%)",
+   "r8%": "18%",
+   "ro%": "10%",
+   "ofWestern": "of Western"
+  },
+  "4-26": {
+   "thtt": "the",
+   "sensu": "senses",
+   "cetac.-ns,": "cetaceans,",
+   "~oises": "porpoises",
+   "teF~estrlal": "terrestrial",
+   "mamm~ls": "mammals",
+   "wSt:er.·For": "water. For",
+   "una~le": "unable",
+   "appear:to": "appear to",
+   "1t": "It",
+   "th&neuraJ": "the neural",
+   "d~geJlerated": "degenerated",
+   "rudimellUtry": "rudimentary",
+   "rem~rk": "remark",
+   "rutJbecr,": "rubbed,",
+   "spki~~": "species",
+   ".(particularly": "(particularly",
+   "bfowhole": "blowhole",
+   "tifso": "also"
+  },
+  "4-27": {
+   "~oderately": "moderately",
+   "both·": "both",
+   "·porpoises": "porpoises",
+   "welk:leveloped": "well-developed",
+   "frequencie.s": "frequencies",
+   "bateen": "baleen"
+  },
+  "4-31": {
+   "SOFf-HARD": "SOFT-HARD",
+   "lOO": "100",
+   "pslr": "pair",
+   "clrr:le": "circle",
+   "percentsges": "percentages"
+  },
+  "4-45": {
+   "~t": "At"
+  },
+  "4-49": {
+   "AUSTRALI": "AUSTRALIA",
+   "1 994·": "1994.",
+   "$USr 2": "$US12",
+   "sso.ooo": "550,000",
+   "of'Qi'": "of 'Qi'",
+   "ro%": "10%",
+   "r.g%": "1.9%"
+  },
+  "4-50": {
+   "r 8%": "18%",
+   "r%": "1%",
+   "s%": "5%",
+   "t~er­": "ther­",
+   "learn ~ lot": "learn a lot"
+  },
+  "4-53": {
+   "rwo": "two",
+   "Play.\" .llness,": "Playfulness,"
+  },
+  "4-54": {
+   "Step hen": "Stephen"
+  },
+  "4-68": {
+   "DoreenSoko": "Doreen Soko",
+   "FanKaoma": "Fan Kaoma"
+  },
+  "4-69": {
+   "US$3H100.": "US$30–$100."
+  },
+  "4-75": {
+   "1 ,350°C,": "1,350°C,",
+   "monrle": "mantle",
+   "W ales": "Wales",
+   "Deccon": "Deccan",
+   "mid-<:>ceon": "mid-ocean",
+   "mops": "maps",
+   "Chich6n": "Chichón",
+   "Krakotoa": "Krakatoa",
+   "cop": "cap",
+   "Pelee": "Pelée",
+   "~n": "in",
+   "Mortinique": "Martinique",
+   "o.m.": "a.m.",
+   "Tomboro": "Tambora",
+   "foiled,": "failed,"
+  },
+  "4-78": {
+   "inashorttime,": "in a short time,",
+   "interviewwork-": "interview work-"
+  },
+  "4-91": {
+   "How much : hiih~i:.?Il oW much": "How much higher? How much",
+   "I 00-metre": "100-metre"
+  },
+  "4-95": {
+   "VH E NATURE": "THE NATURE",
+   "ARCHAEOlOGY": "ARCHAEOLOGY"
+  },
+  "4-96": {
+   "indMduaiiMng": "individual living",
+   "commonty": "commonly",
+   "6r": "or",
+   "·a": "a",
+   "dMding": "dividing"
+  },
+  "4-100": {
+   "ofhow": "of how",
+   "19 5Os": "1950s",
+   "seen·": "seen"
+  },
+  "4-101": {
+   "of'rights'": "of 'rights'",
+   "19 7 6": "1976",
+   "1 2%": "12%"
+  },
+  "5-17": {
+   "Alphabet.Jco/1": "Alphabeticall",
+   "1t": "it",
+   "1ts": "its",
+   "orcumscribe": "circumscribe",
+   "h1s": "his",
+   "cnt1c": "critic",
+   "s1gned": "signed",
+   "'d1ct1onary": "'dictionary",
+   "b1ographer;": "biographer,"
+  },
+  "5-18": {
+   "stat1oned": "stationed",
+   "ass1stants,": "assistants,",
+   "DtctJonory": "Dictionary",
+   "1n": "in",
+   "hero1c": "heroic",
+   "rt": "it",
+   "nvalled": "rivalled",
+   "v1ciss1tudes": "vicissitudes",
+   "'Th1s": "'This",
+   "celebrat1on.": "celebration.",
+   "obscunt1es": "obscurities",
+   "1nconven1ence": "inconvenience",
+   "eccentncities": "eccentricities",
+   "s1gn1fications.": "significations",
+   "words'.lt": "words'. It",
+   "Engl1sh,": "English,",
+   "pens1on": "pension."
+  },
+  "5-22": {
+   "denounc1ng": "denouncing",
+   "pup11's": "pupil's",
+   "1n": "in"
+  },
+  "5-24": {
+   "1n": "in",
+   "b1ases,": "biases,"
+  },
+  "5-27": {
+   "READI NG": "READING",
+   "fea rs:": "fears:",
+   "runni ng": "running",
+   "Growt h'": "Growth'",
+   "·more": "more",
+   "unl ikely": "unlikely",
+   "scient ific": "scientific"
+  },
+  "5-41": {
+   "ln": "In",
+   "Hendnck": "Hendrick",
+   "Belg1an": "Belgian",
+   "chem1cally": "chemically",
+   "eng1neered": "engineered",
+   "v1scous": "viscous",
+   "1s": "is",
+   "thermosettmg": "thermosetting",
+   "matenals": "materials",
+   "mid-nmeteenth": "mid-nineteenth",
+   "1vory.": "ivory.",
+   "1n": "in",
+   "phenol1c": "phenolic",
+   "resms,": "resins,",
+   "patentmg": "patenting",
+   "sem1-synthetic": "semi-synthetic"
+  },
+  "5-42": {
+   "1n": "in",
+   "resm": "resin",
+   "ammon1a": "ammonia",
+   "Bakel1te": "Bakelite",
+   "d1sdain": "disdain",
+   "1ts": "its",
+   "dazzlmg": "dazzling"
+  },
+  "5-46": {
+   "funn ;.·": "funny?"
+  },
+  "5-47": {
+   "Vi nod": "Vinod",
+   "Gael": "Goel",
+   "Gael's": "Goel's"
+  },
+  "5-51": {
+   "/ingua": "lingua"
+  },
+  "5-52": {
+   "Engl ish": "English",
+   "Engl ish-language": "English-language",
+   "1 8th": "18th"
+  },
+  "5-65": {
+   "13-yeor": "13-year",
+   "'Headstort'": "'Headstart'",
+   "1 000": "1000"
+  },
+  "5-75": {
+   "a~": "an",
+   "HAL-Iike": "HAL-like"
+  },
+  "5-89": {
+   "Earth·": "Earth's"
+  },
+  "5-90": {
+   "thesenew,": "these new,",
+   "lldefonso": "Ildefonso"
+  },
+  "5-92": {
+   "be loll'.": "below.",
+   "phenomenon,·": "phenomenon,'"
+  },
+  "5-93": {
+   "tp": "to",
+   "Gratiam": "Graham"
+  },
+  "5-98": {
+   "seneed": "set seed"
+  },
+  "6-19": {
+   "second-by-seco.nd": "second-by-second",
+   "at.tyS": "at AJS"
+  },
+  "6-20": {
+   "lgA": "IgA"
+  },
+  "6-44": {
+   "Advantages of p bU. lll rr; ltlr~lJ]l~ ]p>(Q) J.rlt": "Advantages of public transport"
+  },
+  "6-48": {
+   "lrvine.": "Irvine."
+  },
+  "6-51": {
+   "/s": "Is",
+   "tdchund": "tachund",
+   "1 00": "100"
+  },
+  "6-52": {
+   "whi le": "while"
+  },
+  "6-66": {
+   "Lumiere": "Lumière",
+   "1 00": "100"
+  },
+  "6-67": {
+   "lumiere": "Lumière",
+   "1 00": "100"
+  },
+  "6-74": {
+   "to·": "to"
+  },
+  "6-75": {
+   "cah": "can"
+  },
+  "6-90": {
+   "M illions": "Millions"
+  },
+  "6-93": {
+   "ea, npaigns": "campaigns"
+  },
+  "6-97": {
+   "lrene": "Irene"
+  },
+  "7-25": {
+   "~~Le•'s": "Let's",
+   "~~aa•s": "Bats",
+   "consider?The": "consider? The",
+   "scene.The": "scene. The"
+  },
+  "7-26": {
+   "uncanny·": "uncanny"
+  },
+  "7-30": {
+   "C?:Wc:\\[illJ ~&~0~@ [p)[]}@)[p @@C!D [l]J]": "MAKING EVERY DROP COUNT",
+   "S!,Jpplies,": "supplies,",
+   "20 %of": "20% of"
+  },
+  "7-47": {
+   "skyscrarer": "skyscraper",
+   "tr i~ ks?": "tricks?"
+  },
+  "7-48": {
+   "lshida,": "Ishida,"
+  },
+  "7-52": {
+   "£1, 113m": "£1,113m",
+   "£1 06m": "£106m"
+  },
+  "7-56": {
+   "of'integrated": "of 'integrated"
+  },
+  "7-57": {
+   "district.The": "district. The"
+  },
+  "7-73": {
+   "lshikari": "Ishikari",
+   "·as": "as"
+  },
+  "7-77": {
+   "Paleo-lndian,": "Paleo-Indian,",
+   "DNN": "DNA4",
+   "Mayo": "Maya",
+   "Yucat6n": "Yucatán",
+   "1 0,000": "10,000"
+  },
+  "7-78": {
+   "(Paleo-lndian)": "(Paleo-Indian)",
+   "Paleo-lndian": "Paleo-Indian",
+   "incisor-6": "incisor6",
+   "crown/ root:": "crown/root:",
+   "incisor/ premolar/ molar:": "incisor/premolar/molar:",
+   "Aieut.": "Aleut.",
+   "J6seph": "Joseph",
+   "Eskimo-Aieut-": "Eskimo-Aleut –",
+   "Greenberg' s": "Greenberg's"
+  },
+  "7-82": {
+   "all31": "all 31"
+  },
+  "7-97": {
+   ",.erk": "jerk",
+   "300-ronne": "300-tonne",
+   "cou d": "could",
+   "f'ngeles.": "Angeles.",
+   "flami~g": "flaming"
+  },
+  "7-99": {
+   "warers": "waters"
+  },
+  "7-100": {
+   "enviro nmental": "environmental",
+   "niiio/la": "niño/la",
+   "niiia": "niña"
+  },
+  "8-24": {
+   "TRAF,F1IJQ.<C·ONT:ROL ·. IN.THE": "TRAFFIC CONTROL IN THE"
+  },
+  "8-25": {
+   "·is": "is",
+   "aVFR": "a VFR",
+   "ATG.": "ATC."
+  },
+  "8-28": {
+   "problems·": "problems",
+   "~:me": "one"
+  },
+  "8-42": {
+   "(0C)": "(ºC)",
+   "600°(),": "600ºC),",
+   "1500°().": "1500ºC)."
+  },
+  "8-47": {
+   ". THE I.IYTLE ICE· AGE": "THE LITTLE ICE AGE",
+   "inthe": "in the",
+   "to.years": "to years"
+  },
+  "8-51": {
+   "a/faction,": "olfaction,"
+  },
+  "8-66": {
+   "more.dramatic": "more dramatic"
+  },
+  "8-71": {
+   "ol": "of"
+  },
+  "8-90": {
+   "dass": "class"
+  },
+  "8-94": {
+   "mid-l 940s,": "mid-1940s,",
+   "mid-l 960s,": "mid-1960s,"
+  },
+  "8-95": {
+   "ofRRL,": "of RRL,",
+   "<disapene": "disapene"
+  },
+  "8-98": {
+   "C~Ue -\\ int · · g S.ecimens .. . \" ~": "Collecting Ant Specimens"
+  },
+  "8-99": {
+   "funriel.": "funnel."
+  },
+  "6-25": {
+   "®@:[10W@:C20~@ SJ[X]@:": "DELIVERING THE GOODS"
+  },
+  "5-70": {
+   "1 00": "100"
+  },
+  "8-77": {
+   "1 O": "10"
+  }
+ },
+ "titles": {
+  "4-1-1": "Reading Passage 1",
+  "4-1-2": "What Do Whales Feel?",
+  "4-1-3": "Visual Symbols and the Blind",
+  "4-2-1": "Lost for Words",
+  "4-2-2": "Alternative Medicine in Australia",
+  "4-2-3": "Play Is a Serious Business",
+  "4-3-1": "Micro-Enterprise Credit for Street Youth",
+  "4-3-2": "Volcanoes – earth-shattering news",
+  "4-3-3": "Obtaining Linguistic Data",
+  "4-4-1": "How much higher? How much faster?",
+  "4-4-2": "The Nature and Aims of Archaeology",
+  "4-4-3": "The Problem of Scarce Resources",
+  "5-1-1": "Johnson's Dictionary",
+  "5-1-2": "Nature or Nurture?",
+  "5-1-3": "The Truth about the Environment",
+  "5-2-1": "Bakelite: The birth of modern plastics",
+  "5-2-2": "What's so funny?",
+  "5-2-3": "The Birth of Scientific English",
+  "5-3-1": "Early Childhood Education",
+  "5-3-2": "Disappearing Delta",
+  "5-3-3": "The Return of Artificial Intelligence",
+  "5-4-1": "The Impact of Wilderness Tourism",
+  "5-4-2": "Flawed Beauty: the problem with toughened glass",
+  "5-4-3": "The effects of light on plant and animal species",
+  "6-1-1": "Australia's Sporting Success",
+  "6-1-2": "Delivering the Goods",
+  "6-1-3": "Climate Change and the Inuit",
+  "6-2-1": "Advantages of public transport",
+  "6-2-2": "Greying Population Stays in the Pink",
+  "6-2-3": "Numeration",
+  "6-3-1": "Reading Passage 1",
+  "6-3-2": "Motivating Employees under Adverse Conditions",
+  "6-3-3": "The Search for the Anti-aging Pill",
+  "6-4-1": "Doctoring sales",
+  "6-4-2": "Do literate women make better mothers?",
+  "6-4-3": "Reading Passage 3",
+  "7-1-1": "Let's Go Bats",
+  "7-1-2": "Making Every Drop Count",
+  "7-1-3": "Educating Psyche",
+  "7-2-1": "Why pagodas don't fall down",
+  "7-2-2": "The True Cost of Food",
+  "7-2-3": "Makete Integrated Rural Transport Project",
+  "7-3-1": "Ant Intelligence",
+  "7-3-2": "Population movements and genetics",
+  "7-3-3": "Reading Passage 3",
+  "7-4-1": "Pulling strings to build pyramids",
+  "7-4-2": "Endless Harvest",
+  "7-4-3": "Effects of Noise",
+  "8-1-1": "A Chronicle of Timekeeping",
+  "8-1-2": "Air Traffic Control in the USA",
+  "8-1-3": "Telepathy",
+  "8-2-1": "Sheet glass manufacture: the float process",
+  "8-2-2": "The Little Ice Age",
+  "8-2-3": "The meaning and power of smell",
+  "8-3-1": "Striking Back at Lightning With Lasers",
+  "8-3-2": "The Nature of Genius",
+  "8-3-3": "How Does the Biological Clock Tick?",
+  "8-4-1": "Land of the Rising Sum",
+  "8-4-2": "Biological control of pests",
+  "8-4-3": "Collecting Ant Specimens"
+ }
+}

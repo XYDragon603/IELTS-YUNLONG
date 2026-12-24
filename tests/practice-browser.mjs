@@ -5,17 +5,19 @@ import assert from 'node:assert/strict';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const chrome = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const debugPort=10000+(process.pid%40000);
+const profile=path.resolve(`.chrome-practice-${process.pid}-profile`);
 const out = path.resolve('artifacts');
 await mkdir(out, { recursive: true });
-const child = spawn(chrome, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=9227', `--user-data-dir=${path.resolve('.chrome-practice-test-profile')}`, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { windowsHide: true, stdio: 'ignore' });
+const child = spawn(chrome, ['--headless=new', '--no-first-run', '--no-default-browser-check', `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { windowsHide: true, stdio: 'ignore' });
 let launchError;
 child.on('error', e => { launchError = e; });
-let ws;
+let ws, expectedURL=null;
 try {
   let tab;
   for (let i = 0; i < 80; i++) {
     if (launchError) throw launchError;
-    try { tab = (await (await fetch('http://127.0.0.1:9227/json')).json()).find(t => t.type === 'page'); if (tab) break; } catch {}
+    try { tab = (await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json()).find(t => t.type === 'page'); if (tab) break; } catch {}
     await sleep(150);
   }
   if (!tab) throw new Error('Chrome did not start');
@@ -30,6 +32,7 @@ try {
   };
   ws.onclose = event => { for (const p of pending.values()) p.reject(new Error(`Chrome connection closed: ${event.code} ${event.reason}`)); pending.clear(); };
   const send = (method, params = {}) => new Promise((resolve, reject) => {
+    if(method==='Page.navigate'){const target=new URL(params.url);target.searchParams.delete('new');expectedURL=target.href;}
     const id = ++sequence;
     const timer = setTimeout(() => { pending.delete(id); reject(new Error('CDP timeout: ' + method)); }, 12000);
     pending.set(id, { resolve: value => { clearTimeout(timer); resolve(value); }, reject: error => { clearTimeout(timer); reject(error); } });
@@ -40,7 +43,7 @@ try {
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
     return result.result.value;
   };
-  const waitFor = async expression => { for (let i = 0; i < 80; i++) { if (await evaluate(expression)) return; await sleep(100); } throw new Error('Timed out: ' + expression); };
+  const waitFor = async condition => { const expression=expectedURL?`document.readyState==='complete'&&location.href.split('#')[0]===${JSON.stringify(expectedURL.split('#')[0])}&&(${condition})`:condition; for (let i = 0; i < 240; i++) { try { if (await evaluate(expression)) return; } catch(error) { if(!/Inspected target navigated|Execution context was destroyed|Cannot find context/.test(error.message))throw error; } await sleep(100); } throw new Error('Timed out: ' + expression+' '+JSON.stringify(await evaluate('({url:location.href,text:document.body.innerText.slice(0,1000),storageBytes:Object.keys(localStorage).reduce((s,k)=>s+localStorage.getItem(k).length,0)})'))); };
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
   const reload = async selector => {
     await evaluate('window.__reloadMarker=true');
@@ -50,11 +53,20 @@ try {
   const screenshot = async name => { const result = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); await writeFile(path.join(out, name), Buffer.from(result.data, 'base64')); };
   await send('Page.enable'); await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false });
+  await send('Page.navigate',{url:'http://127.0.0.1:4173/favicon.svg'});
+  await waitFor('location.pathname==="/favicon.svg"');
+  await evaluate('localStorage.clear()'); // dedicated test profile only
   const navigate=async skill=>{await send('Page.navigate',{url:`http://127.0.0.1:4173/practice.html?skill=${skill}`});await waitFor('Boolean(document.querySelector("#submit-practice"))');};
   const reset=async skill=>{await send('Page.navigate',{url:'http://127.0.0.1:4173/favicon.svg'});await waitFor('location.pathname==="/favicon.svg" && document.readyState==="complete"');await evaluate(`localStorage.removeItem("ielts-practice-v1-c18-t1-${skill}")`);await navigate(skill);};
   await reset('writing');
   await evaluate('const el=document.querySelector("#essay");el.value="This is my first saved draft.";el.dispatchEvent(new Event("input",{bubbles:true}));');
   assert.ok(await evaluate('document.querySelector("#word-count").textContent.startsWith("6")'));
+  await evaluate(`window.originalAnchorClick=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.download&&this.href.startsWith('blob:')){const name=this.download;window.exportCapture=null;fetch(this.href).then(r=>r.text()).then(text=>window.exportCapture={name,text});}else window.originalAnchorClick.call(this);};`);
+  await click('#export-essay');await waitFor('Boolean(window.exportCapture)');
+  assert.ok(await evaluate('window.exportCapture.name.endsWith(".txt")&&window.exportCapture.text.includes("This is my first saved draft.")'));
+  await click('#export-practice');await waitFor('Boolean(window.exportCapture)&&window.exportCapture.name.endsWith(".json")');
+  assert.equal(await evaluate('JSON.parse(window.exportCapture.text).session.answers["task-1"]'),'This is my first saved draft.');
+  await evaluate('HTMLAnchorElement.prototype.click=window.originalAnchorClick');
   await click('[data-index="1"]');
   assert.equal(await evaluate('document.querySelector("#essay").value'),'');
   await click('[data-index="0"]');
@@ -109,6 +121,16 @@ try {
   assert.ok(await evaluate('Boolean(document.querySelector("[data-reading-block] mark"))'));
   await click('#reading-clear');
   assert.equal(await evaluate('Boolean(document.querySelector("[data-reading-block] mark"))'),false);
+  await send('Page.navigate',{url:'http://127.0.0.1:4173/practice.html?book=13&test=1&skill=reading'});
+  await waitFor('Boolean(document.querySelector(".layout-table #answer-q1"))');
+  await evaluate('const el=document.querySelector("#answer-q1");el.value="saved table answer";el.dispatchEvent(new Event("input",{bubbles:true}));');
+  await click('#submit-practice');await click('#practice-submit button[value="submit"]');
+  await waitFor('Boolean(document.querySelector(".history-row"))');
+  const oldReadingURL=await evaluate('document.querySelector(".history-row").href');
+  await send('Page.navigate',{url:oldReadingURL});
+  await waitFor('Boolean(document.querySelector(".layout-table #answer-q1"))');
+  assert.equal(await evaluate('document.querySelector("#answer-q1").value'),'saved table answer');
+  assert.equal(await evaluate('document.querySelector("#answer-q1").disabled'),true);
   await reset('speaking');
   await click('[data-index="1"]');
   await waitFor('document.querySelector(".practice-asset").complete');
@@ -180,7 +202,7 @@ try {
   await click('#practice-submit button[value="submit"]');
   await waitFor('Boolean(document.querySelector(".practice-review"))');
   assert.ok(await evaluate('document.querySelectorAll(".practice-review .synonym-note").length > 0'));
-  assert.ok(await evaluate('document.querySelector("[data-add-review=\"8\"]").closest("details").textContent.includes("【8】____")'));
+  assert.ok(await evaluate(`document.querySelector('[data-add-review="8"]').closest('details').textContent.includes('【8】____')`));
   await click('[data-add-review="8"]');
   assert.ok(await evaluate('JSON.parse(localStorage.getItem("ielts-review-v1")).items.some(item=>item.id==="c15-t1-reading-q8"&&item.prompt.includes("【8】____"))'));
   // A submitted C20 writing attempt may still contain the old cropped first table.
@@ -202,7 +224,7 @@ try {
   assert.deepEqual(await evaluate('[...document.querySelectorAll(".practice-paper .practice-asset")].map(img=>img.naturalHeight>350)'),[true,true]);
   assert.deepEqual(await evaluate('[...document.querySelectorAll(".practice-paper .text-btn")].map(a=>a.textContent.trim())'),['原卷第 23 页 ↗','原卷第 24 页 ↗']);
   assert.ok(await evaluate('document.querySelector("#save-status").textContent.includes("图题图片已按原卷补全")'));
-  assert.equal(await evaluate('JSON.parse(localStorage.getItem("ielts-practice-v1-c20-t1-writing-history"))[0].paper.tasks[0].assets[0].asset'),'./assets/writing-task-1-chart.png');
+  assert.equal(await evaluate('import("/lib/history-storage.js").then(m=>m.decodeHistory(localStorage.getItem("ielts-practice-v1-c20-t1-writing-history"))[0].paper.tasks[0].assets[0].asset)'),'./assets/writing-task-1-chart.png');
   await screenshot('c20-t1-writing-archived-images.png');
   for(const [book,test] of [[13,1],[18,2],[20,1]]){
     await send('Page.navigate',{url:`http://127.0.0.1:4173/practice.html?book=${book}&test=${test}&skill=speaking`});
@@ -261,6 +283,6 @@ try {
   assert.deepEqual(await evaluate('[...document.querySelectorAll("#answer-q17 option")].map(option=>option.value)'),['','A','B','C','D','E','F','G','H']);
   assert.equal(await evaluate('document.querySelector("#question-q17").closest(".listening-layout-block").textContent.includes("tolerant of microbes")'),true);
   assert.deepEqual(errors,[]);
-  console.log('PASS: three skills, writing word count/task switch/submission, reading persistence/flags, timers, speaking recording/IndexedDB reload, mobile layouts.');
+  console.log('PASS: three skills, writing/history, reading persistence/flags/archived inline table, timers, speaking recording/IndexedDB reload, mobile layouts.');
   await send('Browser.close');
 } finally {ws?.close();child.kill();}

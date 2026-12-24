@@ -10,7 +10,7 @@ Validates structured test and skill imports against Cambridge data integrity rul
 5. Valid PDF page ranges & source PDF SHA-256 matches actual file on disk
 6. Audio paths exist on disk and have size > 0
 7. Audioscript segment references exist and cover all 40 questions (1 to 40)
-8. Bounding boxes derived from real OCR elements (not synthetic regular grid)
+8. Real OCR boxes, or explicitly page-level evidence bound to actual cached text and SHA-256
 9. Cache artifacts dynamic SHA-256 recomputed and verified
 10. Authentic cropped assets exist on disk and SHA-256 matches
 11. No fake "human verified" claim: reviews performed by AI marked assistant-visual
@@ -58,6 +58,37 @@ def compute_sha256(path: Path) -> str:
         while chunk := f.read(65536):
             hasher.update(chunk)
     return hasher.hexdigest()
+
+
+def page_evidence_traceable(questions, workspace):
+    """Validate explicitly coarse page evidence without inventing OCR boxes."""
+    loaded = {}
+    try:
+        for question in questions:
+            evidence = question.get('source', {})
+            if evidence.get('evidenceGranularity') != 'page' or evidence.get('boundingBox') != [0, 0, 1, 1]:
+                return False
+            path = (workspace / evidence['evidenceCachePath']).resolve()
+            if not path.is_relative_to((workspace / '.cache/cambridge-importer').resolve()):
+                return False
+            if path not in loaded:
+                loaded[path] = (compute_sha256(path), json.loads(path.read_text(encoding='utf-8')))
+            digest, cache = loaded[path]
+            if digest == 'EMPTY' or digest != evidence.get('ocrFileSha256'):
+                return False
+            if not isinstance(cache, dict):
+                return False
+            pages = cache.get('pages', [cache])
+            page_number = evidence.get('pdfPage', evidence.get('sourcePdfPage'))
+            page = next((p for p in pages if p.get('pdfPage') == page_number), None)
+            if not page:
+                return False
+            actual = '\n'.join(line['text'] for line in page.get('lines', []))
+            if not actual or evidence.get('rawOcr') != actual:
+                return False
+        return bool(questions)
+    except (KeyError, OSError, ValueError, TypeError):
+        return False
 
 
 def check_asset(workspace: Path, asset_dict: dict[str, Any], skill_dir: Path) -> tuple[bool, str]:
@@ -158,14 +189,19 @@ def validate_listening(listening_path: Path) -> dict:
         and len(q.get("accepted", [])) > 0
         and q.get("answer", {}).get("official") is not None
         and len(q.get("answer", {}).get("boundingBox", [])) == 4
-        and q.get("answer", {}).get("confidence", 0) >= 0.0
+        and (q.get("answer", {}).get('evidenceGranularity') == 'page'
+             or (isinstance(q.get("answer", {}).get("confidence"), (int, float)) and q['answer']['confidence'] >= 0.0))
         and q.get("answer", {}).get("rawOcr") is not None
         for q in all_qs
     )
+    answer_page_evidence = all(q.get('answer', {}).get('evidenceGranularity') == 'page' for q in all_qs)
+    if answer_page_evidence:
+        official_key_valid = official_key_valid and page_evidence_traceable([{'source': q['answer']} for q in all_qs], workspace)
     checks.append({
-        "name": "official_answer_key_ocr_location",
+        "name": "answer_key_source_page_location" if answer_page_evidence else "official_answer_key_ocr_location",
         "passed": official_key_valid,
-        "detail": f"All 40 questions have official answers with real OCR bounding box and raw text on page(s) {expected_ans_pages}",
+        "detail": (f"All 40 answer locations are bound to actual page text and cache hashes on page(s) {expected_ans_pages}; no per-answer OCR confidence claimed"
+                   if answer_page_evidence else f"All 40 questions have official answers with real OCR bounding box and raw text on page(s) {expected_ans_pages}"),
     })
 
     # 7. Valid PDF page ranges
@@ -253,15 +289,16 @@ def validate_listening(listening_path: Path) -> dict:
     # 11. Bounding boxes derived from real OCR elements
     bboxes = [q.get("source", {}).get("boundingBox") for q in all_qs]
     valid_bboxes = (
-        all(isinstance(b, list) and len(b) == 4 for b in bboxes)
-        and all(0.0 <= b[0] < b[2] <= 1.0 and 0.0 <= b[1] < b[3] <= 1.0 for b in bboxes)
-        and all(q.get("source", {}).get("confidence", 0) > 0 for q in all_qs)
+        all(valid_normalized_box(b) for b in bboxes)
+        and all(isinstance(q.get('source', {}).get('confidence'), (int, float)) and q['source']['confidence'] > 0 for q in all_qs)
         and len({b[0] for b in bboxes}) >= 20
     )
+    page_evidence = all(q.get('source', {}).get('evidenceGranularity') == 'page' for q in all_qs)
     checks.append({
-        "name": "bounding_boxes_from_ocr_elements",
-        "passed": valid_bboxes,
-        "detail": "All 40 questions contain true OCR bounding boxes and confidence scores",
+        "name": "source_page_evidence_traceable" if page_evidence else "bounding_boxes_from_ocr_elements",
+        "passed": page_evidence_traceable(all_qs, workspace) if page_evidence else valid_bboxes,
+        "detail": ("Page-level evidence: actual cache text, page identity and SHA-256 match; no question-specific position claimed"
+                   if page_evidence else "All 40 questions contain true OCR bounding boxes and confidence scores"),
     })
 
     # 12. Dynamic SHA-256 verification of the 3 cache artifacts

@@ -250,6 +250,54 @@ def main() -> int:
     cache_base = workspace / ".cache" / "cambridge-importer" / fingerprint
 
     all_book_configs = {
+        4: {
+            1: {"questions": list(range(11, 19)), "answers": [155], "audioscripts": list(range(133, 139))},
+            2: {"questions": list(range(37, 45)), "answers": [157], "audioscripts": list(range(139, 144))},
+            3: {"questions": list(range(60, 68)), "answers": [159], "audioscripts": list(range(144, 149))},
+            4: {"questions": list(range(84, 91)), "answers": [161], "audioscripts": list(range(149, 155))},
+        },
+        5: {
+            1: {"questions": list(range(11, 17)), "answers": [155], "audioscripts": list(range(131, 136))},
+            2: {"questions": list(range(35, 41)), "answers": [157], "audioscripts": list(range(136, 142))},
+            3: {"questions": list(range(58, 65)), "answers": [159], "audioscripts": list(range(142, 149))},
+            4: {"questions": list(range(81, 88)), "answers": [161], "audioscripts": list(range(149, 155))},
+        },
+        6: {
+            1: {"questions": list(range(11, 18)), "answers": [154], "audioscripts": list(range(130, 136))},
+            2: {"questions": list(range(36, 43)), "answers": [156], "audioscripts": list(range(136, 142))},
+            3: {"questions": list(range(58, 66)), "answers": [158], "audioscripts": list(range(142, 148))},
+            4: {"questions": list(range(81, 88)), "answers": [160], "audioscripts": list(range(148, 154))},
+        },
+        7: {
+            1: {"questions": list(range(15, 25)), "answers": [159], "audioscripts": list(range(136, 142))},
+            2: {"questions": list(range(40, 47)), "answers": [161], "audioscripts": list(range(142, 148))},
+            3: {"questions": list(range(63, 72)), "answers": [163], "audioscripts": list(range(148, 154))},
+            4: {"questions": list(range(88, 96)), "answers": [165], "audioscripts": list(range(154, 159))},
+        },
+        8: {
+            1: {"questions": list(range(9, 17)), "answers": [153], "audioscripts": list(range(131, 137))},
+            2: {"questions": list(range(34, 42)), "answers": [155], "audioscripts": list(range(137, 142))},
+            3: {"questions": list(range(57, 66)), "answers": [157], "audioscripts": list(range(142, 148))},
+            4: {"questions": list(range(82, 89)), "answers": [159], "audioscripts": list(range(148, 153))},
+        },
+        9: {
+            1: {"questions": list(range(2, 9)), "answers": [146], "audioscripts": list(range(125, 131))},
+            2: {"questions": list(range(27, 35)), "answers": [148], "audioscripts": list(range(131, 135))},
+            3: {"questions": list(range(50, 57)), "answers": [150], "audioscripts": list(range(135, 141))},
+            4: {"questions": list(range(73, 81)), "answers": [152], "audioscripts": list(range(140, 146))},
+        },
+        10: {
+            1: {"questions": list(range(3, 10)), "answers": [146], "audioscripts": list(range(125, 130))},
+            2: {"questions": list(range(28, 36)), "answers": [148], "audioscripts": list(range(130, 135))},
+            3: {"questions": list(range(52, 59)), "answers": [150], "audioscripts": list(range(135, 140))},
+            4: {"questions": list(range(75, 83)), "answers": [152], "audioscripts": list(range(140, 146))},
+        },
+        11: {
+            1: {"questions": list(range(9, 17)), "answers": [125], "audioscripts": list(range(104, 110))},
+            2: {"questions": list(range(34, 42)), "answers": [127], "audioscripts": list(range(110, 115))},
+            3: {"questions": list(range(58, 66)), "answers": [129], "audioscripts": list(range(115, 120))},
+            4: {"questions": list(range(81, 88)), "answers": [131], "audioscripts": list(range(120, 125))},
+        },
         12: {
             1: {"questions": list(range(10, 16)), "answers": [116], "audioscripts": list(range(95, 100))},
             2: {"questions": list(range(30, 36)), "answers": [118], "audioscripts": list(range(100, 105))},

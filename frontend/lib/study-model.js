@@ -4,6 +4,17 @@ export const MISTAKE_TYPES = { vocabulary:'Vocabulary · 词汇', misread:'Misre
 export const REVIEW_STATES = { new:'New · 待复习', reviewing:'Reviewing · 复习中', mastered:'Mastered · 已掌握' };
 export function questionScore(question, given) {
   if (!question.accepted?.length) return null;
+  if(question.type==='multiple-text'||(question.type==='multiple'&&Array.isArray(question.acceptedChoices))) {
+    const values=Array.isArray(given)?given.slice(0,question.maxChoices||questionWeight(question)):[];
+    const choices=question.acceptedChoices||question.accepted.map(value=>[value]);
+    const used=new Set();
+    return values.reduce((total,value)=>{
+      const normalized=normalizeAnswer(value);
+      const index=choices.findIndex((variants,i)=>!used.has(i)&&variants.some(v=>normalizeAnswer(v)===normalized));
+      if(index<0)return total;
+      used.add(index);return total+1;
+    },0);
+  }
   if(question.type==='multiple') {
     const values = Array.isArray(given) ? [...new Set(given.map(normalizeAnswer))] : [];
     const keys = question.accepted.map(normalizeAnswer);
@@ -13,7 +24,7 @@ export function questionScore(question, given) {
 }
 export const questionWeight = q => q.numbers?.length || 1;
 export const isAnswered = value => Array.isArray(value)?value.length>0:Boolean(String(value||'').trim());
-export const answeredWeight = (q,value) => Array.isArray(value)?Math.min(value.length,questionWeight(q)):isAnswered(value)?questionWeight(q):0;
+export const answeredWeight = (q,value) => Array.isArray(value)?Math.min(value.filter(v=>String(v||'').trim()).length,questionWeight(q)):isAnswered(value)?questionWeight(q):0;
 export const displayAnswer = value => Array.isArray(value)?value.join(', '):String(value||'未作答');
 export function resultsFor(test,session) {
   const questions=test.parts.flatMap(p=>p.questions);

@@ -31,6 +31,7 @@ def native_page(page):
                 continue
             x0,y0,x1,y1 = line['bbox']
             lines.append({'text': text, 'boundingBox': [y0/page.rect.height,x0/page.rect.width,y1/page.rect.height,x1/page.rect.width], 'confidence': None})
+    lines.sort(key=lambda line: (round(line['boundingBox'][0], 4), line['boundingBox'][1]))
     return {'pdfPage': page.number+1, 'printedPage': None, 'method': 'text-layer', 'confidence': None,
             'rawText': '\n'.join(l['text'] for l in lines), 'lines': lines}
 
@@ -48,6 +49,10 @@ def extract_pages(doc, pages, cache_dir, source_hash):
             record = native_page(page) if usable_text_layer(page.get_text()) else extract_page_ocr(doc,number-1,get_tesseract_cmd(),dpi=240)
             record.update(sourcePdfSha256=source_hash, extractorVersion=VERSION)
             write_json(target,record)
+        # PDF text objects are not guaranteed to be stored in visual order.  A
+        # few Cambridge books put the passage heading after the article in the
+        # object stream even though it is above it on the page.
+        record['lines'].sort(key=lambda line: (round(line['boundingBox'][0], 4), line['boundingBox'][1]))
         for index,line in enumerate(record['lines']):
             line['id'] = f'p{number}-l{index+1}'
         result.append(record)

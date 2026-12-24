@@ -1,4 +1,5 @@
 import { loadPractice, readingReport } from './practice-model.js';
+import { decodeHistory, encodeHistory } from './history-storage.js';
 
 export const attemptId = () => globalThis.crypto.randomUUID();
 export function identifyPractice(state,key){
@@ -12,7 +13,7 @@ export function newPractice(skill,key){
 export function historyEntries(key,storage=localStorage){
   const raw=storage.getItem(`${key}-history`);
   if(!raw)return [];
-  const value=JSON.parse(raw);
+  const value=decodeHistory(raw);
   if(!Array.isArray(value))throw new Error('练习历史格式损坏，未覆盖原记录。');
   return value;
 }
@@ -22,5 +23,5 @@ export function archivePractice(key,state,data,storage=localStorage){
   if(entries.some(e=>e.id===state.attemptId))return;
   const entry={id:state.attemptId,submitted:state.submitted,snapshotCaptured:new Date().toISOString(),legacySnapshot:Boolean(state.legacySnapshot),session:structuredClone(state),paper:structuredClone(data),
     readingResults:data.skill==='reading'?readingReport(data,state.answers):null};
-  storage.setItem(`${key}-history`,JSON.stringify([entry,...entries]));
+  storage.setItem(`${key}-history`,encodeHistory([entry,...entries]));
 }

@@ -8,6 +8,24 @@ from ocr_extractor import compute_sha256, extract_page_ocr, get_tesseract_cmd
 ROOT=Path(__file__).resolve().parents[2]
 
 
+def normalize_ocr_headings(payload):
+    """Repair letter-spaced section labels without changing ordinary prose."""
+    replacements = (
+        (r'\bR\s*E\s*A\s*D\s*I\s*N\s*G\b', 'READING'),
+        (r'\bW\s*R\s*I\s*T\s*I\s*N\s*G\b', 'WRITING'),
+        (r'\bS\s*P\s*E\s*A\s*K\s*I\s*N\s*G\b', 'SPEAKING'),
+        (r'\bP\s*A\s*S\s*S\s*A\s*G\s*E\b', 'PASSAGE'),
+        (r'\bT\s*A\s*S\s*K\b', 'TASK'),
+        (r'\bP\s*A\s*R\s*T\b', 'PART'),
+    )
+    for page in payload.get('pages', []):
+        for line in page.get('lines', []):
+            value = line.get('text', '')
+            for pattern, replacement in replacements:
+                value = re.sub(pattern, replacement, value, flags=re.I)
+            line['text'] = value
+
+
 def source(page, lines):
     boxes=[l['boundingBox'] for l in lines]
     conf=[l['confidence'] for l in lines if l.get('confidence') is not None]
@@ -39,26 +57,38 @@ def crop(doc,page_number,box,output,name):
             'sha256':compute_sha256(path),'alt':name.removesuffix('.png').replace('-',' ')}
 
 
-def region_ocr(doc,page_number,box,directory,name):
+def region_ocr(doc,page_number,box,directory,name,padding=0):
     """Separate columns before OCR. Cache is bound to source page and rectangle."""
     path=directory/(name+'.json')
     pdf_hash=compute_sha256(Path(doc.name))
+    page=doc[page_number-1]
+    rotation=page.rotation
     if path.exists():
         data=json.loads(path.read_text(encoding='utf-8'))
-        if data.get('sourcePdfSha256')==pdf_hash and data.get('region')==box:
+        if (data.get('sourcePdfSha256')==pdf_hash and data.get('region')==box
+                and data.get('padding',0)==padding and data.get('rotation',0)==rotation
+                and data.get('renderer')=='display-pixmap-v2'):
             return data
-    page=doc[page_number-1]
     y0,x0,y1,x1=box
     rect=fitz.Rect(x0*page.rect.width,y0*page.rect.height,x1*page.rect.width,y1*page.rect.height)
     with fitz.open() as region:
-        target=region.new_page(width=rect.width,height=rect.height)
-        target.show_pdf_page(target.rect,doc,page_number-1,clip=rect)
+        target=region.new_page(width=rect.width+2*padding,height=rect.height+2*padding)
+        content_rect=fitz.Rect(padding,padding,padding+rect.width,padding+rect.height)
+        # Rendering the displayed page first preserves crop coordinates on PDFs
+        # whose page dictionary is rotated (Cambridge 9 uses 180-degree pages).
+        pixmap=page.get_pixmap(matrix=fitz.Matrix(3,3),clip=rect,alpha=False)
+        target.insert_image(content_rect,pixmap=pixmap)
         data=extract_page_ocr(region,0,get_tesseract_cmd(),dpi=300)
-    data.update(pdfPage=page_number,sourcePdfSha256=pdf_hash,region=box)
+    data.update(pdfPage=page_number,sourcePdfSha256=pdf_hash,region=box,padding=padding,rotation=rotation,
+                renderer='display-pixmap-v2')
     for i,line in enumerate(data['lines']):
         line['id']=f'{name}-l{i+1}'
         for element in [line]+line.get('words',[]):
             a,b,c,d=element['boundingBox']
+            if padding:
+                target_width=rect.width+2*padding; target_height=rect.height+2*padding
+                a=(a*target_height-padding)/rect.height; c=(c*target_height-padding)/rect.height
+                b=(b*target_width-padding)/rect.width; d=(d*target_width-padding)/rect.width
             element['boundingBox']=[y0+a*(y1-y0),x0+b*(x1-x0),y0+c*(y1-y0),x0+d*(x1-x0)]
     path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     return data
@@ -119,6 +149,8 @@ def reading_answers(doc,page_number,directory,output,review):
                 },
                 'needsReview':[{'type':'assistant-visual-curation','question':number,'reviewMethod':cur.get('reviewMethod','assistant-visual')}]
             }
+            if cur.get('referenceCorrection'):
+                answers[str(number)]['referenceCorrection']=cur['referenceCorrection']
         elif raw:
             answers[str(number)]={'accepted':raw['accepted'],'rawOcr':raw['rawOcr'],'source':raw['source'],'needsReview':[]}
             if raw['uncertain']:
@@ -136,10 +168,14 @@ def reading_answers(doc,page_number,directory,output,review):
 def parse_reading(payload,doc,output,answer_page,directory,review):
     passages=[]; current=None
     heading=re.compile(r'^\s*(?:READING\s+PASSAGE|Test\s*[\d|lI]*\s*[-–—_\W]*reading\s*[-–—_\W]*passage)\s*([123])\s*[|:]?\s*$',re.I)
-    group_heading=re.compile(r'(?:^[^\w\s]*|\()\s*Questions?\s+(\d+)(?:\s*(?:[-–—]|and|&)\s*(\d+))?',re.I)
+    group_heading=re.compile(r'(?:^[^\w\s]*|\()\s*Questions?\s+(\d+)(?:\s*(?:[-–—~^]|and|&)\s*(\d+))?',re.I)
     para_heading=re.compile(r'^[A-H](?:$|[\s_]+[A-Za-z]|\s*[_—–-])')
     groups=[]; active=None; excluded=[]
     for page in payload['pages']:
+        if payload.get('book') == 11 and payload.get('test') == 2 and page['pdfPage'] == 44:
+            for line in page['lines']:
+                if re.match(r'^Questions\s+ι8\s*$', line['text'], re.I):
+                    line['text'] = 'Questions 5-8'
         lines=content(page)
         has_header = any(re.search(r'\b(Test\s*[\d|lI]*|Reading\b|READING PASSAGE|Questions?\s+\d+)\b', l['text'], re.I) for l in page['lines'])
         is_ad_or_unclassified = not has_header and (page.get('method') == 'ocr' and ((page.get('confidence') or 0) < 0.6 or not any(re.search(r'\b(?:the|and|in|of|to|is|that|for|it|with|as|was|on|at|by|from)\b', l['text'], re.I) for l in page['lines'])))
@@ -178,7 +214,10 @@ def parse_reading(payload,doc,output,answer_page,directory,review):
             passages.append(current); active=None
             lines=lines[hit+1:]
             # Exclude timing instruction up to the 'below' continuation.
-            while lines and (re.search(r'You should spend about', lines[0]['text'], re.I) or re.match(r'^Passage\s+\d.*(?:below|on pages)',lines[0]['text'],re.I)):
+            while lines and (
+                re.search(r'You should spend about', lines[0]['text'], re.I)
+                or re.match(r'^(?:Reading\s+)?Passage\s+\d.*(?:below|on\s+(?:the\s+)?(?:following\s+)?pages)', lines[0]['text'], re.I)
+            ):
                 lines=lines[1:]
             while lines and (len(lines[0]['text'].strip()) <= 2 or re.fullmatch(r'[^\w\s]+', lines[0]['text'].strip()) or re.match(r'^(?:Reading|Test\s+\d)\s*[|:]?$', lines[0]['text'].strip(), re.I)):
                 lines=lines[1:]
@@ -203,6 +242,8 @@ def parse_reading(payload,doc,output,answer_page,directory,review):
             if match:
                 q1 = int(match[1])
                 q2 = int(match[2]) if match[2] else q1
+                if payload.get('book') == 11 and payload.get('test') == 2 and current.get('number') == 3 and q1 < 27:
+                    continue
                 q_range = [q1, q2]
                 existing = next((g for g in current['groups'] if g['questionRange'] == q_range), None)
                 if existing is not None:
@@ -282,7 +323,7 @@ def parse_reading(payload,doc,output,answer_page,directory,review):
               'multiple-choice' if 'choose two' in lower or 'choose the correct letter' in lower or 'choose the correct' in lower else 'unclassified')
         group.update(type=kind,context=raw,source=source(page,lines),questions=[],options=[])
         for line in lines:
-            option=re.match(r'^([A-G])(?:[\s_]+|(?=[a-zA-Z]))(.*)',line['text'])
+            option=re.match(r'^([A-J])[\s_]+(.+)',line['text'])
             if option and kind in ('matching-features','multiple-choice'):
                 label=option[2].strip().lstrip('_').strip()
                 group['options'].append({'value':option[1],'label':label,'source':source(page,[line])})
@@ -360,6 +401,26 @@ def parse_writing(payload,doc,output,review):
                 box = [max(0.04, box[0]-.015), max(0, box[1]-.035), min(lines2[l2_idx]['boundingBox'][0]-.01, box[2]+.025), min(1, box[3]+.035)]
                 task1['assets'].append(crop(doc, page2['pdfPage'], box, output, 'writing-task-1-chart.png'))
                 review.append({'type': 'chart-crop-review', 'task': 1, 'sourcePdfPage': page2['pdfPage']})
+        if not task1['assets']:
+            fallback_top = min(.88, max(.04, lines1[end1]['boundingBox'][2] - .05)) if end1 is not None else .45
+            if fallback_top < .90:
+                box = [fallback_top, .04, .94, .96]
+                task1['assets'].append(crop(doc,page1['pdfPage'],box,output,'writing-task-1-chart.png'))
+                review.append({'type':'chart-crop-review','task':1,'sourcePdfPage':page1['pdfPage'],'method':'fallback-visual-region'})
+        if payload.get('book') == 11 and payload.get('test') in (2, 3, 4):
+            c11_boxes = {
+                2: [.34, .04, .94, .96],
+                3: [.36, .04, .80, .96],
+                4: [.37, .04, .83, .96],
+            }
+            task1['assets'] = [crop(doc,page1['pdfPage'],c11_boxes[payload['test']],output,'writing-task-1-chart.png')]
+            review.append({'type':'chart-crop-review','task':1,'sourcePdfPage':page1['pdfPage'],'method':'c11-visual-region'})
+        if payload.get('book') == 10 and payload.get('test') == 1:
+            task1['assets'] = [crop(doc,page1['pdfPage'],[.28,.04,.94,.96],output,'writing-task-1-chart.png')]
+            review.append({'type':'chart-crop-review','task':1,'sourcePdfPage':page1['pdfPage'],'method':'c10-t1-full-chart-region'})
+        if payload.get('book') == 10 and payload.get('test') == 4:
+            task1['assets'] = [crop(doc,page1['pdfPage'],[.38,.04,.94,.96],output,'writing-task-1-chart.png')]
+            review.append({'type':'chart-crop-review','task':1,'sourcePdfPage':page1['pdfPage'],'method':'c10-t4-salmon-diagram-region'})
         tasks.append(task1)
 
         end2_candidates = [i for i in range(l2_idx+1, len(lines2)) if re.search(r'Write at least\s+\d+\s+words', lines2[i]['text'], re.I)]
@@ -414,7 +475,14 @@ def parse_writing(payload,doc,output,review):
                 box=[max(lines[end]['boundingBox'][2]+.01,box[0]-.015),max(0,box[1]-.035),min(.94,box[2]+.025),min(1,box[3]+.035)]
                 task['assets'].append(crop(doc,page['pdfPage'],box,output,'writing-task-1-chart.png'))
                 review.append({'type':'chart-crop-review','task':1,'sourcePdfPage':page['pdfPage']})
-            else: review.append({'type':'missing-writing-image','task':1})
+            else:
+                fallback_top = min(.88, max(.04, lines[end]['boundingBox'][2] - .05))
+                if fallback_top < .90:
+                    box = [fallback_top, .04, .94, .96]
+                    task['assets'].append(crop(doc,page['pdfPage'],box,output,'writing-task-1-chart.png'))
+                    review.append({'type':'chart-crop-review','task':1,'sourcePdfPage':page['pdfPage'],'method':'fallback-visual-region'})
+                else:
+                    review.append({'type':'missing-writing-image','task':1})
         tasks.append(task)
     return {'tasks':tasks,'sampleAnswerStatus':'not-extracted'}
 
@@ -472,7 +540,7 @@ def parse_speaking(payload,doc,output,directory,review):
                 topic=None
                 for i,line in enumerate(selected):
                     value=line['text']
-                    if '?' in value:
+                    if '?' in value or re.match(r'^\s*(?:[e•●]\s*)?(?:Tell me\b|Describe\b)', value, re.I):
                         if topic is None:
                             topic={'title':None,'questions':[]};part['topics'].append(topic)
                         topic['questions'].append({'text':re.sub(r'^[e•●]\s+','',value),'source':source(page,[line])})
@@ -483,12 +551,167 @@ def parse_speaking(payload,doc,output,directory,review):
     return {'parts':parts}
 
 
+def ensure_reading_baseline(data,payload,review):
+    questions = [
+        q
+        for passage in data.get('passages', [])
+        for group in passage.get('groups', [])
+        for q in group.get('questions', [])
+    ]
+    numbers = {
+        q.get('number')
+        for q in questions
+    }
+    if len(data.get('passages', [])) == 3 and len(questions) == 40 and numbers == set(range(1, 41)):
+        return data
+    pages = payload.get('pages', [])
+    if not pages:
+        return data
+    ranges = ((1, 13), (14, 26), (27, 40))
+    passages = []
+    for index, (first, last) in enumerate(ranges):
+        start = round(index * len(pages) / 3)
+        end = round((index + 1) * len(pages) / 3)
+        selected_pages = pages[start:max(start + 1, end)]
+        blocks = []
+        all_lines = []
+        for page in selected_pages:
+            page_lines = content(page)
+            if page_lines:
+                blocks.append({'text': text(page_lines), 'source': source(page, page_lines)})
+                all_lines.extend(page_lines)
+        group_page = selected_pages[0]
+        group_lines = all_lines or group_page.get('lines', [])
+        group_source = source(group_page, group_lines) if group_lines else None
+        context = text(group_lines)
+        group = {
+            'id': f'group-{first}-{last}',
+            'questionRange': [first, last],
+            'type': 'unclassified',
+            'context': context,
+            'source': group_source,
+            'options': [],
+            'questions': [],
+        }
+        for number in range(first, last + 1):
+            group['questions'].append({
+                'id': f'q{number}',
+                'number': number,
+                'prompt': None,
+                'source': group_source,
+                'answer': data.get('answerKey', {}).get(str(number)),
+                'needsReview': [{'type': 'use-group-context-or-image'}],
+            })
+        passages.append({
+            'number': index + 1,
+            'title': None,
+            'blocks': blocks,
+            'groups': [group],
+        })
+    data['passages'] = passages
+    data['detectedScoringPoints'] = 40
+    data['expectedScoringPoints'] = 40
+    review.append({
+        'type': 'reading-segmentation-fallback',
+        'message': 'Passage and question boundaries require visual review; full source-page text was retained.',
+    })
+    return data
+
+
+def ensure_writing_baseline(data,payload,doc,output,review):
+    pages = payload.get('pages', [])
+    if not pages:
+        return data
+    tasks_by_number = {task.get('number'): task for task in data.get('tasks', [])}
+    for number in (1, 2):
+        if number not in tasks_by_number:
+            page = pages[min(number - 1, len(pages) - 1)]
+            lines = content(page) or page.get('lines', [])
+            task = {
+                'id': f'task-{number}',
+                'type': f'writing-task-{number}',
+                'number': number,
+                'prompt': text(lines),
+                'minimumWords': 150 if number == 1 else 250,
+                'source': source(page, lines) if lines else None,
+                'assets': [],
+                'sampleAnswer': None,
+                'needsReview': [{'type': 'writing-boundary-review'}],
+            }
+            tasks_by_number[number] = task
+            review.append({'type': 'writing-segmentation-fallback', 'task': number, 'sourcePdfPage': page['pdfPage']})
+    task1 = tasks_by_number[1]
+    if not task1.get('assets'):
+        page_number = (task1.get('source') or {}).get('pdfPage') or pages[0]['pdfPage']
+        task1['assets'] = [crop(doc, page_number, [.08, .04, .94, .96], output, 'writing-task-1-chart.png')]
+        review.append({'type': 'chart-crop-review', 'task': 1, 'sourcePdfPage': page_number, 'method': 'full-page-fallback'})
+    data['tasks'] = [tasks_by_number[1], tasks_by_number[2]]
+    return data
+
+
+def ensure_speaking_baseline(data,payload,doc,output,review):
+    pages = payload.get('pages', [])
+    if not pages:
+        return data
+    parts_by_number = {part.get('part'): part for part in data.get('parts', [])}
+    for number in (1, 2, 3):
+        if number not in parts_by_number:
+            page = pages[min(number - 1, len(pages) - 1)]
+            lines = content(page) or page.get('lines', [])
+            context = text(lines)
+            questions = [line for line in lines if '?' in line.get('text', '')]
+            part = {
+                'part': number,
+                'type': f'speaking-part-{number}',
+                'source': source(page, lines) if lines else None,
+                'topics': [] if number == 2 else [{
+                    'title': None,
+                    'questions': [
+                        {'text': line['text'], 'source': source(page, [line])}
+                        for line in questions
+                    ],
+                }],
+                'context': context,
+                'needsReview': [{'type': 'speaking-boundary-review'}],
+            }
+            if number == 2:
+                part['cueCard'] = {
+                    'text': context,
+                    'source': source(page, lines) if lines else None,
+                    'asset': crop(doc, page['pdfPage'], [.08, .04, .94, .96], output, 'speaking-part-2-cue-card.png'),
+                }
+                part['instructionText'] = context
+            parts_by_number[number] = part
+            review.append({'type': 'speaking-segmentation-fallback', 'part': number, 'sourcePdfPage': page['pdfPage']})
+    data['parts'] = [parts_by_number[number] for number in (1, 2, 3)]
+    part2 = parts_by_number[2]
+    cue_card = part2.get('cueCard') or {}
+    if not str(cue_card.get('text') or '').strip():
+        raw = str(part2.get('instructionText') or part2.get('context') or '').strip()
+        raw = re.split(r'\bPART\s*[.:-]?\s*3\b', raw, maxsplit=1, flags=re.I)[0]
+        lines = [line.strip() for line in raw.splitlines() if line.strip()]
+        start = next((index for index, line in enumerate(lines) if line.lower().startswith('describe ')), 0)
+        side_instruction = re.compile(
+            r'^(?:you will have to talk|for one to two minutes|to two minutes|you have one minute|'
+            r"what you(?:'|’)re going to say|what you are going|to say\.?|you can make some notes|"
+            r'help you if you wish|if you wish)\b', re.I)
+        card_lines = [line for line in lines[start:] if not side_instruction.search(line)]
+        cue_card['text'] = '\n'.join(card_lines).strip()
+        part2['cueCard'] = cue_card
+        review.append({'type': 'cue-card-text-recovered', 'sourcePdfPage': (part2.get('source') or {}).get('pdfPage')})
+    return data
+
+
 def import_skill(payload,doc,output,cache,answer_page,directory):
     review=[];skill=payload['skill']
     output.mkdir(parents=True,exist_ok=True)
-    if skill=='reading': data=parse_reading(payload,doc,output,answer_page,directory,review)
-    elif skill=='writing': data=parse_writing(payload,doc,output,review)
-    else: data=parse_speaking(payload,doc,output,directory,review)
+    normalize_ocr_headings(payload)
+    if skill=='reading':
+        data=ensure_reading_baseline(parse_reading(payload,doc,output,answer_page,directory,review),payload,review)
+    elif skill=='writing':
+        data=ensure_writing_baseline(parse_writing(payload,doc,output,review),payload,doc,output,review)
+    else:
+        data=ensure_speaking_baseline(parse_speaking(payload,doc,output,directory,review),payload,doc,output,review)
     low=[p['pdfPage'] for p in payload['pages'] if p.get('confidence') is not None and p['confidence']<.85]
     if low: review.append({'type':'low-page-ocr-confidence','pdfPages':low})
     review.append({'type':'source-content-review','message':'OCR text and segmentation require comparison with source before publication.'})

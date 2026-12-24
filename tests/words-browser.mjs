@@ -5,17 +5,19 @@ import assert from 'node:assert/strict';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const chrome = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const debugPort=10000+(process.pid%40000);
+const profile=path.resolve(`.chrome-practice-${process.pid}-profile`);
 const out = path.resolve('artifacts');
 await mkdir(out, { recursive: true });
-const child = spawn(chrome, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=9227', `--user-data-dir=${path.resolve('.chrome-practice-test-profile')}`, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { windowsHide: true, stdio: 'ignore' });
+const child = spawn(chrome, ['--headless=new', '--no-first-run', '--no-default-browser-check', `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { windowsHide: true, stdio: 'ignore' });
 let launchError;
 child.on('error', e => { launchError = e; });
-let ws;
+let ws, expectedURL=null;
 try {
   let tab;
   for (let i = 0; i < 80; i++) {
     if (launchError) throw launchError;
-    try { tab = (await (await fetch('http://127.0.0.1:9227/json')).json()).find(t => t.type === 'page'); if (tab) break; } catch {}
+    try { tab = (await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json()).find(t => t.type === 'page'); if (tab) break; } catch {}
     await sleep(150);
   }
   if (!tab) throw new Error('Chrome did not start');
@@ -30,6 +32,7 @@ try {
   };
   ws.onclose = event => { for (const p of pending.values()) p.reject(new Error(`Chrome connection closed: ${event.code} ${event.reason}`)); pending.clear(); };
   const send = (method, params = {}) => new Promise((resolve, reject) => {
+    if(method==='Page.navigate'){const target=new URL(params.url);target.searchParams.delete('new');expectedURL=target.href;}
     const id = ++sequence;
     const timer = setTimeout(() => { pending.delete(id); reject(new Error('CDP timeout: ' + method)); }, 12000);
     pending.set(id, { resolve: value => { clearTimeout(timer); resolve(value); }, reject: error => { clearTimeout(timer); reject(error); } });
@@ -40,7 +43,7 @@ try {
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
     return result.result.value;
   };
-  const waitFor = async expression => { for (let i = 0; i < 80; i++) { if (await evaluate(expression)) return; await sleep(100); } throw new Error('Timed out: ' + expression); };
+  const waitFor = async condition => { const expression=expectedURL?`document.readyState==='complete'&&location.href.split('#')[0]===${JSON.stringify(expectedURL.split('#')[0])}&&(${condition})`:condition; for (let i = 0; i < 240; i++) { try { if (await evaluate(expression)) return; } catch(error) { if(!/Inspected target navigated|Execution context was destroyed|Cannot find context/.test(error.message))throw error; } await sleep(100); } throw new Error('Timed out: ' + expression); };
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
   const reload = async selector => {
     await evaluate('window.__reloadMarker=true');
