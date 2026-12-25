@@ -48,6 +48,7 @@ for (let book = 4; book <= 20; book++) for (let test = 1; test <= 4; test++) for
         if (layout) row.inlineQuestions += numbers.length;
         if (nativeGroup) row.nativeQuestions += numbers.length;
         if (!q.prompt && !layout && mode !== 'source-image') issue('empty-prompt', numbers);
+        if (/^Question \d+$/.test(q.prompt) && !layout && mode !== 'source-image') issue('placeholder-prompt', numbers);
       }
     } else for(const group of unit.groups || []) {
       const numbers = group.questions.map(q => q.number); allNumbers.push(...numbers);

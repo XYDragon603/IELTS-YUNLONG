@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { usableLayouts, layoutHTML, layoutBlanks, layoutPrompt, renderLayout, tableGridValid } from '../frontend/lib/listening-layouts.js';
+import { usableLayouts, layoutHTML, layoutBlanks, layoutPrompt, withLayoutPrompts, renderLayout, tableGridValid } from '../frontend/lib/listening-layouts.js';
 
 const part = { number: 1, questions: [1, 2, 3].map(n => ({ id: `q${n}`, number: n, numbers: [n], type: 'text' })) };
 const table = { part: 1, kind: 'table', questionNumbers: [1, 2], columns: ['Name', 'Note'], rows: [[['The {{1}}'], ['<b>£{{2}}</b> per person', 'Quite expensive']]] };
@@ -124,4 +124,29 @@ test('gaps answered in either order fill two slots of one question and are never
   assert.equal((html.match(/id="study-q-q2"/g)||[]).length,1);
   const half={...layout,questionNumbers:[2,4],rows:[['Invite:','the {{2}}'],['Date:','{{4}}']]};
   assert.equal(usableLayouts([half],part).length,0);
+});
+
+test('a blank printed without words is named by its form label, table row and column, or the line above', () => {
+  const grid = { kind: 'table', columns: ['Date', 'Event', 'Price'], rows: [['19 Oct', '{{1}}', '£{{2}}'], ['{{3}}', 'Talk', '']] };
+  assert.equal(layoutPrompt(grid, 1), '19 Oct – Event: 【1】____');
+  assert.equal(layoutPrompt(grid, 3), 'Date: 【3】____');
+  const form = { kind: 'form', rows: ['Details', ['Postcode:', '{{1}}'], ['Which meals?', '{{2}}'], 'Crime number', ['', '{{3}}']] };
+  assert.equal(layoutPrompt(form, 1), 'Postcode: 【1】____');
+  assert.equal(layoutPrompt(form, 2), 'Which meals? 【2】____');
+  assert.equal(layoutPrompt(form, 3), 'Crime number: 【3】____');
+  const notes = { kind: 'notes', lines: ['Ask guests to bring:', { text: '– {{1}}' }, { text: '– {{2}}' }] };
+  assert.equal(layoutPrompt(notes, 2), 'Ask guests to bring: – 【2】____');
+  assert.equal(layoutPrompt({ kind: 'notes', lines: ['{{1}}'] }, 1), '【1】____');
+});
+
+test('review prompts use the printed line instead of an imported paraphrase', () => {
+  const paper = { parts: [{ ...part, questions: part.questions.map(q => ({ ...q, prompt: 'Paraphrase giving away roof' })) }] };
+  const [first, second, third] = withLayoutPrompts(paper, [table]).parts[0].questions;
+  assert.equal(first.prompt, 'The 【1】____');
+  assert.equal(second.prompt, '<b>£【2】____</b> per person');
+  assert.equal(third.prompt, 'Paraphrase giving away roof');
+  assert.equal(paper.parts[0].questions[0].prompt, 'Paraphrase giving away roof');
+  const pair = { number: 1, questions: [{ id: 'q1', number: 1, numbers: [1, 2], type: 'multiple-text', prompt: 'x' }] };
+  const lines = { part: 1, kind: 'notes', questionNumbers: [1, 2], lines: ['some {{1}}', 'more {{2}}'] };
+  assert.equal(withLayoutPrompts({ parts: [pair] }, [lines]).parts[0].questions[0].prompt, 'some 【1】____ / more 【2】____');
 });

@@ -8,7 +8,7 @@ import { renderSynonymNotes, saveSynonymWord } from '../lib/synonym-notes.js';
 import { addReviewItem, createListeningReviewItem } from '../lib/review-queue.js';
 import { listeningRunKey, requireMockStage } from '../lib/mock-run.js';
 import { assetURL, joinCompoundAnswer } from '../lib/practice-model.js';
-import { usableLayouts, layoutHTML } from '../lib/listening-layouts.js';
+import { usableLayouts, layoutHTML, withLayoutPrompts } from '../lib/listening-layouts.js';
 import { listeningHistory, archiveListening, submitListening } from '../lib/listening-history.js';
 import { compactHistories } from '../lib/history-storage.js';
 import { imageSizeAttributes } from '../lib/practice-images.js';
@@ -203,7 +203,7 @@ try {
   const [data,transcript,layoutFile] = await Promise.all([load('listening.json'),load('audioscript.json'),fetch(base+'listening-layouts.json').then(r=>r.ok?r.json():null).catch(()=>null)]);
   if(data.sourceDisplay!=='image'&&layoutFile?.book===book&&layoutFile?.test===testNumber&&layoutFile.source?.sha256===data.sources?.paper?.sha256&&Array.isArray(layoutFile.layouts))layouts=layoutFile.layouts;
   if(data.book!==book||data.test!==testNumber)throw new Error('Paper identity mismatch');
-  test=adaptImportedListening(data,transcript);
+  test=withLayoutPrompts(adaptImportedListening(data,transcript),layouts);
   currentTest=test;currentLayouts=layouts;
   try { const saved=JSON.parse(localStorage.getItem(key)); if(saved && [1,2,3,4].includes(saved.part) && saved.answers && Array.isArray(saved.flags) && saved.audio) state=saved; } catch {}
   if (attemptParam) {
