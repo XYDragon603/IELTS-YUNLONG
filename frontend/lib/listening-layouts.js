@@ -76,7 +76,41 @@ export function layoutPrompt(layout, number) {
     const gaps=parts?Array(parts.count).fill('____').join(parts.joiner):'____';
     return `${Number(n)===Number(number)?`【${number}】`:''}${gaps}`;
   }).replace(/\s+/g, ' ').trim();
-  return `${start ? '…' : ''}${excerpt}${end < source.length ? '…' : ''}`;
+  const text = `${start ? '…' : ''}${excerpt}${end < source.length ? '…' : ''}`;
+  if (/[A-Za-z]{2}/.test(text)) return text;
+  const label = blankLabel(layout, token);
+  return label ? `${label}${label.endsWith('?') ? '' : ':'} ${text}` : text;
+}
+// Name a blank printed with no words of its own: its form label, its table row and column, or the line above it.
+function blankLabel(layout, token) {
+  const plain = value => [cellLines(value)].flat().join(' ').replace(BLANK, '____').replace(/^[\s•–-]+|[\s:]+$/g, '').replace(/\s+/g, ' ');
+  const worded = value => /[A-Za-z]{2}/.test(value);
+  const holds = value => cellLines(value).some(line => String(line ?? '').includes(token));
+  if (layout.kind === 'table') {
+    const row = layout.rows.find(cells => cells.some(holds));
+    // Cells continued from an earlier row shift the columns, so only a full row can name its column.
+    const column = row.length === layout.columns.length ? plain(layout.columns[row.findIndex(holds)]) : '';
+    return [holds(row[0]) ? '' : plain(row[0]), column].filter(worded).join(' – ');
+  }
+  if (layout.kind === 'form') {
+    const index = layout.rows.findIndex(item => Array.isArray(item) && holds(item[1]));
+    const label = index < 0 ? '' : plain(layout.rows[index][0]), above = layout.rows[index - 1];
+    // An empty label belongs to the full-width heading printed just above it.
+    return worded(label) ? label : typeof above === 'string' ? plain(above) : '';
+  }
+  const lines = texts(layout), index = lines.findIndex(holds);
+  return lines.slice(0, index).map(plain).findLast(worded) || '';
+}
+// The imported prompts for these questions are paraphrases or bare numbers, and some give away a neighbour's answer.
+// The review pages show prompts, so use the printed line instead.
+export function withLayoutPrompts(test, layouts) {
+  return {...test, parts: test.parts.map(part => {
+    const printed = new Map(usableLayouts(layouts, part).flatMap(layout => layout.questionNumbers.map(n => [n, layoutPrompt(layout, n)])));
+    return {...part, questions: part.questions.map(q => {
+      const lines = [...new Set((q.type === 'multiple-text' ? q.numbers : [numberOf(q)]).map(n => printed.get(n)).filter(Boolean))];
+      return lines.length ? {...q, prompt: lines.join(' / ')} : q;
+    })};
+  })};
 }
 // A layout is used only when its blanks are exactly its declared questions and each is a text question
 // in this part (a shared either-order pair must be wholly inside it); otherwise the questions fall back to the plain list so nothing becomes unanswerable.

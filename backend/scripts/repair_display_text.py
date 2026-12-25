@@ -1,4 +1,4 @@
-"""Clean text the practice pages show directly: writing prompts, speaking questions, reading passages.
+"""Clean text the practice pages show directly: writing, speaking, reading, listening questions.
 
 The book-specific replacements quote the papers, so they live in the gitignored
 display_text_corrections.json. The rules here only handle layout damage: words broken
@@ -77,6 +77,14 @@ def strip_border(text):
     return edge.sub('', edge.sub('', text)).rstrip('\n')
 
 
+def wide_commas(text):
+    """Cambridge 13's OCR wrote a comma with a closing quote as one or two full-width commas."""
+    text = re.sub(r'(?<=[.…]) ?，(?= ?[A-Za-z])', ' ', text)
+    text = text.replace(',，', ',’ ').replace('，’', ',’').replace('’，', '’, ')
+    text = re.sub(r'(?<=[A-Za-z]) ?，，', '’, ', text)
+    return re.sub(r'，(?=\w)', ', ', re.sub(r'(’,|，) +', r'\1 ', text)).replace('’, \n', '’,\n')
+
+
 def clean_reading(text, key, book, rules, words):
     if book == 10 and key == 'text':  # already read against the page; the tests pin its hash
         return text
@@ -84,6 +92,8 @@ def clean_reading(text, key, book, rules, words):
         text = strip_border(text)
     for old, new in rules:
         text = text.replace(old, new)
+    if book == 13:
+        text = wide_commas(text)
     if book >= 9 and key == 'prompt':
         text = re.sub(r'^(\d+)\s+(?:_{1,2}|[—~])\s*(?=[A-Za-z])', r'\1 ', text)
     if book >= 9:
@@ -99,9 +109,31 @@ def clean_reading(text, key, book, rules, words):
         text = rejoin(text, words, book <= 8)
     if book >= 9:
         text = split_glued(text)
+        text = re.sub(r'(?<=\b[A-D]\.)lt\b', 'It', text)
+        text = re.sub(r'\bwe ll-(?=[a-z])', 'well-', text)
+        text = re.sub(r'(?m)^([A-K])(?:- | — )(?=[A-Za-z])|^([CD])c (?=[A-Z])', lambda m: (m[1] or m[2]) + ' ', text)
         if book in (16, 18):
             text = re.sub(r"\bAl\b", 'AI', text)
     return text
+
+
+PAIR_SUFFIX = re.compile(r' \((?:(?:Point|Part|Way|Reason|Advice|Problem|Tip|Skill) [12]|(?:First|Second) Choice|\d\d(?:-\d\d)?)\)$')
+
+
+def clean_listening(data, rules):
+    """Replace whole prompts and option labels, and drop the import's own '(Point 1)' markers."""
+    exact, log = dict(rules), []
+    for part in data['parts']:
+        for question in part['questions']:
+            for holder, key in [(question, 'prompt')] + [(o, 'label') for o in question.get('options') or [] if isinstance(o, dict)]:
+                old = holder.get(key)
+                if not isinstance(old, str):
+                    continue
+                new = PAIR_SUFFIX.sub('', exact.get(old, old)) if key == 'prompt' else exact.get(old, old)
+                if new != old:
+                    holder[key] = new
+                    log.append((key, old, new))
+    return log
 
 
 def walk(node, visit):
@@ -160,7 +192,7 @@ def main():
     words, unused, changed = words_in_bank(), [], 0
     for book in BOOKS:
         for test in range(1, 5):
-            for skill in ('writing', 'speaking', 'reading'):
+            for skill in ('writing', 'speaking', 'reading', 'listening'):
                 path = ROOT / f'resources/cambridge/c{book}/test-{test}/{skill}.json'
                 before = path.read_text('utf-8')
                 data, prefix = json.loads(before), f'{book}.{test}'
@@ -168,6 +200,8 @@ def main():
                 log = []
                 if skill == 'speaking':
                     clean_speaking(data, prefix, rules)
+                elif skill == 'listening':
+                    log = clean_listening(data, own)
                 elif skill == 'writing':
                     for task in data['tasks']:
                         for old, new in own:
