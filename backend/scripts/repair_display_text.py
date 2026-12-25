@@ -7,7 +7,7 @@ at a line end, page headers, and an article glued to the next word.
     python backend/scripts/repair_display_text.py            # list the changes
     python backend/scripts/repair_display_text.py --apply    # back up, then write
 """
-import argparse, json, re, shutil
+import argparse, json, re, shutil, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -16,18 +16,18 @@ BACKUP = ROOT / '.cache/backups/display-text'
 BOOKS = [b for b in range(4, 21) if b != 12]
 READING_KEYS = ('text', 'prompt', 'label', 'context', 'instruction', 'choicePrompt', 'subtitle')
 SKIP = {'source', 'sources', 'answer', 'assets', 'asset', 'needsReview', 'promptRepairs', 'curation', 'explanation'}
-GLUED = re.compile(r"\b(An|an|A|a|The|It|it|In|New|Of|At|He|to|if)(accurate|account|alternative|any|broad|community|comparison|"
-                   r"conclusion|change|collect|compare|description|disadvantage|emblem|estimate|is|larger?|longer|mention|move|"
+GLUED = re.compile(r"\b(An|an|A|a|The|It|it|In|New|Of|At|He|to|if)(accurate|account|alternative|any|broad|community|comparison|demand|demonstration|"
+                   r"conclusion|change|collect|compare|description|detailed|disadvantage|emblem|estimate|is|larger?|list|longer|mention|move|"
                    r"night|number|possible|preliminary|recent|recommendation|reference|regular|related|research|result|reason|"
-                   r"rough|sense|species|the|theory|wall|was|wild|writer)\b")
-REAL = {'Another', 'another', 'Other', 'Anew', 'awild', 'Itis', 'Tothe', 'Inis', 'Ais', 'ais', 'anis', 'Anis'}
+                   r"rough|segment|sense|species|statement|the|theory|wall|was|wild|writer)\b")
+REAL = {'abroad'}  # not judged by how often a word appears: 'areference' appears 26 times
 STILL_GLUED = {'ais', 'anis', 'awas', 'Awas', 'athe', 'Athe', 'thethe'}
 
 
-def split_glued(text, words):
+def split_glued(text):
     def fix(match):
         whole = match[0]
-        if whole.lower() in words or whole in STILL_GLUED:
+        if whole.lower() in REAL or whole in STILL_GLUED:
             return whole
         head, tail = match[1], match[2]
         if head in ('It', 'it') and tail != 'is':
@@ -69,9 +69,19 @@ def page_headers(text):
     return text.rstrip('\n')
 
 
+def strip_border(text):
+    """A dotted frame around the article was read as a stray I, j or l at both ends of each line."""
+    edge = re.compile(r'(?m)^(?:[IlJj1!|\[\]{}] ?)+$\n?|^[IlJj1!|\[\]{}] (?=\S)| +[IlJj1!|\[\]{}]$| +$')
+    if len(re.findall(r'(?m) [Ijl]$', text)) < 4:
+        return text
+    return edge.sub('', edge.sub('', text)).rstrip('\n')
+
+
 def clean_reading(text, key, book, rules, words):
     if book == 10 and key == 'text':  # already read against the page; the tests pin its hash
         return text
+    if key == 'text':
+        text = strip_border(text)
     for old, new in rules:
         text = text.replace(old, new)
     if book >= 9 and key == 'prompt':
@@ -79,13 +89,16 @@ def clean_reading(text, key, book, rules, words):
     if book >= 9:
         text = re.sub(r'(?m)^([A-H]) ?(?:[_~=]|—(?= [a-z])) ?(?=[A-Za-z])', r'\1 ', text)
         text = re.sub(r'\b(NOT GIVEN|FALSE|TRUE|YES|NO) ?_{1,2} (?=if )', r'\1 ', text)
+        text = re.sub(r'(?m)^(\d{1,2})\s+[_~=—]\s+(?=[A-Z])|^(\d{1,2})\s+~(?=[A-Z])', lambda m: (m[1] or m[2]) + ' ', text)
+    if book >= 9 and key in ('prompt', 'label'):
+        text = rejoin(text, words, False)
     if key == 'text':
         text = page_headers(text)
         if book <= 7:
             text = full_stops(text)
         text = rejoin(text, words, book <= 8)
     if book >= 9:
-        text = split_glued(text, words)
+        text = split_glued(text)
         if book in (16, 18):
             text = re.sub(r"\bAl\b", 'AI', text)
     return text
@@ -139,6 +152,7 @@ def clean_speaking(data, prefix, rules):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")  # the Windows console default cannot print bullets
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--apply', action='store_true')
     args = parser.parse_args()
